@@ -14,7 +14,7 @@ interface Props {
   company: Company;
   product: string;
   leadId?: string | null;
-  catalog?: { categories: import('@/lib/catalog').CatalogCategory[]; products: import('@/lib/catalog').CatalogProduct[] };
+  catalog?: { categories: import('@/lib/catalog').CatalogCategory[]; products: import('@/lib/catalog').CatalogProduct[]; leadId?: string | null };
   onClose: () => void;
 }
 

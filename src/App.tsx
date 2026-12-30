@@ -712,7 +712,7 @@ export default function App() {
           company={pitchCompany}
           product={applied.product}
           leadId={leadByCompany[pitchCompany.id]?.id ?? null}
-          catalog={{ categories: catalogCategories, products: catalogProducts }}
+          catalog={{ categories: catalogCategories, products: catalogProducts, leadId: leadByCompany[pitchCompany.id]?.id ?? null }}
           onClose={() => setPitchCompany(null)}
         />
       )}

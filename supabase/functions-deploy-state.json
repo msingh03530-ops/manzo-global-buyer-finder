@@ -1,13 +1,17 @@
 {
   "projectId": "74037199",
   "functions": {
+    "live-search": {
+      "hasChanged": false,
+      "hash": "191b279351b8e88a86eb47d8e6efc807d60490ed7a6102903a94390460462539"
+    },
     "vision-extract": {
       "hasChanged": false,
       "hash": "38525286e38f2ebe21f3a9caff5d33b0620fbf75bb3e09f6494159224f3a7a3a"
     },
-    "live-search": {
+    "product-page": {
       "hasChanged": false,
-      "hash": "191b279351b8e88a86eb47d8e6efc807d60490ed7a6102903a94390460462539"
+      "hash": "5999bfa27885ec46968dca0721664171191f7db7fd87214d6015b45beffbb616"
     }
   }
 }

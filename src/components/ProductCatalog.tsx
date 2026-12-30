@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Package, Plus, Pencil, Trash2, Loader2, FolderPlus, Tag, Check, X, AlertTriangle } from 'lucide-react';
+import { Package, Plus, Pencil, Trash2, Loader2, FolderPlus, Tag, Check, X, AlertTriangle, Link2, Camera, Lock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
   fetchCategories,
   fetchProducts,
+  productPageUrl,
   type CatalogCategory,
   type CatalogProduct,
 } from '@/lib/catalog';
 
 type Draft =
   | { kind: 'category'; id: string | null; name: string; keywords: string }
-  | { kind: 'product'; id: string | null; category_id: string; name: string; description: string; price: string }
+  | { kind: 'product'; id: string | null; category_id: string; name: string; description: string; price: string; purchase_price: string; photo_url: string }
   | null;
 
 export default function ProductCatalog() {
@@ -20,6 +21,7 @@ export default function ProductCatalog() {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(null);
   const [saving, setSaving] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -41,7 +43,7 @@ export default function ProductCatalog() {
   const openEditCategory = (c: CatalogCategory) =>
     setDraft({ kind: 'category', id: c.id, name: c.name, keywords: c.keywords });
   const openNewProduct = (category_id: string) =>
-    setDraft({ kind: 'product', id: null, category_id, name: '', description: '', price: '' });
+    setDraft({ kind: 'product', id: null, category_id, name: '', description: '', price: '', purchase_price: '', photo_url: '' });
   const openEditProduct = (p: CatalogProduct) =>
     setDraft({
       kind: 'product',
@@ -50,6 +52,8 @@ export default function ProductCatalog() {
       name: p.name,
       description: p.description,
       price: p.price == null ? '' : String(p.price),
+      purchase_price: p.purchase_price == null ? '' : String(p.purchase_price),
+      photo_url: p.photo_url ?? '',
     });
 
   const saveDraft = async () => {
@@ -76,7 +80,13 @@ export default function ProductCatalog() {
         const priceRaw = draft.price.trim();
         const price = priceRaw ? Number(priceRaw) : null;
         if (priceRaw && (price == null || !Number.isFinite(price) || price < 0)) {
-          setError('Price must be a positive number (or left empty).');
+          setError('Selling price must be a positive number (or left empty).');
+          return;
+        }
+        const ppRaw = draft.purchase_price.trim();
+        const purchasePrice = ppRaw ? Number(ppRaw) : null;
+        if (ppRaw && (purchasePrice == null || !Number.isFinite(purchasePrice) || purchasePrice < 0)) {
+          setError('Purchase price must be a positive number (or left empty).');
           return;
         }
         const payload = {
@@ -84,6 +94,8 @@ export default function ProductCatalog() {
           name,
           description: draft.description.trim(),
           price,
+          purchase_price: purchasePrice,
+          photo_url: draft.photo_url.trim(),
         };
         if (draft.id) {
           const { error: err } = await supabaseUpdateProduct(draft.id, payload);
@@ -118,6 +130,37 @@ export default function ProductCatalog() {
     const { error: err } = await supabaseDeleteProduct(p.id);
     if (err) { setError('Could not delete this product. Please try again.'); return; }
     setProducts((prev) => prev.filter((x) => x.id !== p.id));
+  };
+
+  const copyProductLink = async (p: CatalogProduct) => {
+    const url = productPageUrl(p.id);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedId(p.id);
+    setTimeout(() => setCopiedId((cur) => (cur === p.id ? null : cur)), 2000);
+  };
+
+  const pickPhoto = (file: File | null) => {
+    if (!file || draft?.kind !== 'product') return;
+    if (file.size > 400 * 1024) {
+      setError('Photo is too large — pick an image under 400 KB, or paste a URL instead.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setDraft((cur) => (cur?.kind === 'product' ? { ...cur, photo_url: String(reader.result) } : cur));
+      setError(null);
+    };
+    reader.onerror = () => setError('Could not read that photo file.');
+    reader.readAsDataURL(file);
   };
 
   if (loading) {
@@ -206,9 +249,30 @@ export default function ProductCatalog() {
                   ) : (
                     items.map((p) => (
                       <div key={p.id} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
+                        {p.photo_url ? (
+                          <img src={p.photo_url} alt="" className="w-10 h-10 rounded-lg object-cover border border-gray-100 shrink-0" />
+                        ) : (
+                          <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-gray-50 text-gray-300 shrink-0">
+                            <Package size={16} />
+                          </span>
+                        )}
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-gray-900 truncate">{p.name}</p>
                           {p.description && <p className="text-xs text-gray-500 truncate">{p.description}</p>}
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <button
+                              onClick={() => void copyProductLink(p)}
+                              className="flex items-center gap-1 text-[11px] font-medium text-sky-600 hover:text-sky-800 transition-colors"
+                              title="Copy the public product link"
+                            >
+                              <Link2 size={11} /> {copiedId === p.id ? 'Link copied!' : 'Copy Link'}
+                            </button>
+                            {p.purchase_price != null && (
+                              <span className="flex items-center gap-1 text-[11px] text-gray-400" title="Only you can see this">
+                                <Lock size={10} /> internal cost {p.currency} {p.purchase_price}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         {p.price != null && (
                           <span className="text-xs font-semibold text-gray-700 shrink-0">
@@ -304,7 +368,7 @@ export default function ProductCatalog() {
                   />
                 </label>
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Price (optional)</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Selling price (optional)</span>
                   <input
                     value={draft.price}
                     onChange={(e) => setDraft({ ...draft, price: e.target.value })}
@@ -313,6 +377,48 @@ export default function ProductCatalog() {
                     className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
                   />
                 </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                    <Lock size={11} /> Purchase price (internal — never shown to buyers)
+                  </span>
+                  <input
+                    value={draft.purchase_price}
+                    onChange={(e) => setDraft({ ...draft, purchase_price: e.target.value })}
+                    inputMode="decimal"
+                    placeholder="e.g. 7.00"
+                    className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                  />
+                </label>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Photo (optional)</span>
+                  <div className="flex items-center gap-2">
+                    {draft.photo_url ? (
+                      <img src={draft.photo_url} alt="" className="w-12 h-12 rounded-lg object-cover border border-gray-100 shrink-0" />
+                    ) : (
+                      <span className="flex items-center justify-center w-12 h-12 rounded-lg bg-gray-50 text-gray-300 shrink-0">
+                        <Camera size={18} />
+                      </span>
+                    )}
+                    <input
+                      value={draft.photo_url.startsWith('data:') ? '' : draft.photo_url}
+                      onChange={(e) => setDraft({ ...draft, photo_url: e.target.value })}
+                      placeholder="Paste a photo URL…"
+                      className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                    />
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl px-3 py-2.5 hover:border-yellow-400 cursor-pointer transition-colors shrink-0">
+                      Upload
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)} />
+                    </label>
+                  </div>
+                  {draft.photo_url.startsWith('data:') && (
+                    <button
+                      onClick={() => setDraft({ ...draft, photo_url: '' })}
+                      className="text-[11px] text-red-500 hover:text-red-700 self-start"
+                    >
+                      Remove uploaded photo
+                    </button>
+                  )}
+                </div>
               </>
             )}
 
@@ -348,10 +454,10 @@ function supabaseUpdateCategory(id: string, payload: { name: string; keywords: s
 function supabaseDeleteCategory(id: string) {
   return supabase.from('product_categories').delete().eq('id', id);
 }
-function supabaseInsertProduct(payload: { category_id: string; name: string; description: string; price: number | null }) {
-  return supabase.from('products').insert(payload).select('*').maybeSingle();
+function supabaseInsertProduct(payload: { category_id: string; name: string; description: string; price: number | null; purchase_price: number | null; photo_url: string }) {
+  return supabase.from('products').insert(payload).select('id, category_id, name, description, price, currency, photo_url, purchase_price, created_at').maybeSingle();
 }
-function supabaseUpdateProduct(id: string, payload: { category_id: string; name: string; description: string; price: number | null }) {
+function supabaseUpdateProduct(id: string, payload: { category_id: string; name: string; description: string; price: number | null; purchase_price: number | null; photo_url: string }) {
   return supabase.from('products').update(payload).eq('id', id);
 }
 function supabaseDeleteProduct(id: string) {

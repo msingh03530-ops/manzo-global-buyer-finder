@@ -14,6 +14,8 @@ export interface CatalogProduct {
   description: string;
   price: number | null;
   currency: string;
+  photo_url: string;
+  purchase_price: number | null;
   created_at: string;
 }
 
@@ -36,10 +38,23 @@ export async function fetchCategories(): Promise<CatalogCategory[]> {
 export async function fetchProducts(): Promise<CatalogProduct[]> {
   const { data, error } = await supabase
     .from('products')
-    .select('*')
+    .select('id, category_id, name, description, price, currency, photo_url, purchase_price, created_at')
     .order('name');
   if (error) throw new Error(error.message);
   return (data ?? []) as CatalogProduct[];
+}
+
+const PRODUCT_PAGE_BASE = `${import.meta.env.VITE_SUPABASE_URL as string}/functions/v1/product-page`;
+
+// Clean standalone product page (no purchase price anywhere on it)
+export function productPageUrl(productId: string): string {
+  return `${PRODUCT_PAGE_BASE}/p/${productId}`;
+}
+
+// Click-tracked redirect used in outreach emails; logs the click, then lands
+// on the clean product page.
+export function trackedProductUrl(leadId: string, productId: string): string {
+  return `${PRODUCT_PAGE_BASE}/r/${encodeURIComponent(leadId)}/${productId}`;
 }
 
 function tokens(text: string): string[] {

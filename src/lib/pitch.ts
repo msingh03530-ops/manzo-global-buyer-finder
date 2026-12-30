@@ -1,4 +1,4 @@
-import { matchCatalog, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
+import { matchCatalog, productPageUrl, trackedProductUrl, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
 import type { Company } from '@/lib/types';
 
 export type PitchChannel = 'email' | 'whatsapp' | 'linkedin' | 'x' | 'wholesale' | 'followup';
@@ -6,6 +6,8 @@ export type PitchChannel = 'email' | 'whatsapp' | 'linkedin' | 'x' | 'wholesale'
 export interface CatalogInput {
   categories: CatalogCategory[];
   products: CatalogProduct[];
+  // When set, email drafts embed click-tracked product links (/r/<leadId>/<productId>)
+  leadId?: string | null;
 }
 
 export interface PitchResult {
@@ -62,7 +64,10 @@ export function buildPitch(company: Company, product: string, catalog?: CatalogI
   const catalogBlock = match?.category
     ? [
         `From our ${match.category.name} range, we currently offer:`,
-        ...match.products.map((p) => `• ${p.name}${p.description ? ` — ${p.description}` : ''}`),
+        ...match.products.map((p) => {
+          const link = catalog?.leadId ? trackedProductUrl(catalog.leadId, p.id) : productPageUrl(p.id);
+          return `• ${p.name}${p.description ? ` — ${p.description}` : ''}\n  ${link}`;
+        }),
       ].join('\n')
     : '';
   const catalogPara = catalogBlock

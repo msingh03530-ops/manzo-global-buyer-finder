@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.vision-extract]
 verify_jwt = false
+
+[functions.product-page]
+verify_jwt = false
