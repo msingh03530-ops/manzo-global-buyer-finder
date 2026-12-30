@@ -1,0 +1,19 @@
+project_id = "manzo-global-lead-finder"
+
+[functions.live-search]
+verify_jwt = false
+
+[functions.track-email]
+verify_jwt = false
+
+[functions.send-outreach]
+verify_jwt = false
+
+[functions.reply-webhook]
+verify_jwt = false
+
+[functions.ai-triage]
+verify_jwt = false
+
+[functions.vision-extract]
+verify_jwt = false
