@@ -4,6 +4,10 @@
     "vision-extract": {
       "hasChanged": false,
       "hash": "38525286e38f2ebe21f3a9caff5d33b0620fbf75bb3e09f6494159224f3a7a3a"
+    },
+    "live-search": {
+      "hasChanged": false,
+      "hash": "191b279351b8e88a86eb47d8e6efc807d60490ed7a6102903a94390460462539"
     }
   }
 }

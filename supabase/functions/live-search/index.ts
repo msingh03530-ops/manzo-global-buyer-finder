@@ -1,0 +1,491 @@
+// Live-search edge function: real buyer/supplier search via pluggable web
+// providers, scored against the user's own Product Catalog (no hardcoded
+// industries or demo data — catalog terms come from the DB at runtime).
+// Also serves mode:'signals' (public web signals for one company).
+
+import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
+};
+
+const TIMEOUT_MS = 25000;
+const UA = "ManzoGlobalLeadFinder/1.0 (lead discovery tool)";
+
+interface CatalogRow {
+  id: string;
+  name: string;
+  keywords: string;
+}
+interface ProductRow {
+  id: string;
+  category_id: string;
+  name: string;
+  description: string;
+}
+
+interface NormalizedResult {
+  source: string;
+  name: string;
+  business_type: string;
+  industry: string;
+  address: string;
+  city: string;
+  country: string;
+  contact_name: string;
+  contact_role: string;
+  contact_email: string;
+  phone: string;
+  whatsapp: string;
+  website: string;
+  lat: number | null;
+  lon: number | null;
+  description: string;
+  match_score: number;
+  source_link: string;
+}
+
+interface Signal {
+  kind: "funding" | "hiring" | "website_change" | "activity";
+  severity: "info" | "watch" | "alert";
+  title: string;
+  detail: string;
+  source: string;
+  url: string;
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function timedFetch(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function str(v: unknown, max = 300): string {
+  return typeof v === "string" ? v.trim().slice(0, max) : "";
+}
+
+function num(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+function tokens(text: string): string[] {
+  return text.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2);
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+function emailFrom(text: string): string {
+  const m = text.match(/[\w.+-]+@[\w-]+\.[\w.]{2,}/);
+  return m ? m[0] : "";
+}
+
+function phoneFrom(text: string): string {
+  const m = text.match(/\+?\d[\d\s()-]{7,}\d/);
+  return m ? m[0].trim().slice(0, 24) : "";
+}
+
+// ---------- Catalog ----------
+
+async function loadCatalog(admin: ReturnType<typeof createClient>): Promise<{ categories: CatalogRow[]; products: ProductRow[] }> {
+  const [cats, prods] = await Promise.all([
+    admin.from("product_categories").select("id, name, keywords"),
+    admin.from("products").select("id, category_id, name, description"),
+  ]);
+  return {
+    categories: (cats.data ?? []) as CatalogRow[],
+    products: (prods.data ?? []) as ProductRow[],
+  };
+}
+
+// Score a result against the saved catalog. Zero means no catalog term
+// appears anywhere in the result — the lead is still returned, just with a
+// base score, so the user sees everything and decides.
+function scoreAgainstCatalog(
+  result: { name: string; description: string; industry: string; address: string; website: string },
+  catalogTerms: string[],
+): number {
+  if (catalogTerms.length === 0) return 70;
+  const hay = tokens([result.name, result.description, result.industry, result.address, hostOf(result.website)].join(" "));
+  let hits = 0;
+  for (const term of catalogTerms) {
+    if (hay.some((h) => h === term || h.includes(term) || term.includes(h))) hits += 1;
+  }
+  if (hits === 0) return 55;
+  return Math.min(95, 65 + hits * 10);
+}
+
+// ---------- Providers (search) ----------
+
+async function searchSerper(query: string, key: string): Promise<NormalizedResult[]> {
+  const res = await timedFetch("https://google.serper.dev/search", {
+    method: "POST",
+    headers: { "X-API-KEY": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ q: query, num: 20 }),
+  });
+  if (!res.ok) throw new Error(`Serper error ${res.status}`);
+  const body = await res.json() as { organic?: Array<{ title?: string; link?: string; snippet?: string }> };
+  return (body.organic ?? []).slice(0, 20).map((o) => {
+    const link = str(o.link, 500);
+    const snippet = str(o.snippet, 500);
+    return {
+      source: "serper",
+      name: str(o.title, 150) || hostOf(link) || "Unknown",
+      business_type: "",
+      industry: "",
+      address: "",
+      city: "",
+      country: "",
+      contact_name: "",
+      contact_role: "",
+      contact_email: emailFrom(snippet),
+      phone: phoneFrom(snippet),
+      whatsapp: "",
+      website: link,
+      lat: null,
+      lon: null,
+      description: snippet,
+      match_score: 70,
+      source_link: link,
+    };
+  });
+}
+
+async function searchTavily(query: string, key: string): Promise<NormalizedResult[]> {
+  const res = await timedFetch("https://api.tavily.com/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: key, query, max_results: 20, search_depth: "basic" }),
+  });
+  if (!res.ok) throw new Error(`Tavily error ${res.status}`);
+  const body = await res.json() as { results?: Array<{ title?: string; url?: string; content?: string }> };
+  return (body.results ?? []).slice(0, 20).map((r) => {
+    const link = str(r.url, 500);
+    const content = str(r.content, 500);
+    return {
+      source: "tavily",
+      name: str(r.title, 150) || hostOf(link) || "Unknown",
+      business_type: "",
+      industry: "",
+      address: "",
+      city: "",
+      country: "",
+      contact_name: "",
+      contact_role: "",
+      contact_email: emailFrom(content),
+      phone: phoneFrom(content),
+      whatsapp: "",
+      website: link,
+      lat: null,
+      lon: null,
+      description: content,
+      match_score: 70,
+      source_link: link,
+    };
+  });
+}
+
+async function searchDuckDuckGo(query: string): Promise<NormalizedResult[]> {
+  const res = await timedFetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
+    headers: { "User-Agent": UA },
+  });
+  if (!res.ok) throw new Error(`DuckDuckGo error ${res.status}`);
+  const html = await res.text();
+  const results: NormalizedResult[] = [];
+  const blockRe = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>([\s\S]*?)(?=<a[^>]+class="result__a"|<\/body>)/g;
+  let m: RegExpExecArray | null;
+  while ((m = blockRe.exec(html)) !== null && results.length < 20) {
+    let link = m[1].replace(/&amp;/g, "&");
+    const uddg = link.match(/uddg=([^&]+)/);
+    if (uddg) link = decodeURIComponent(uddg[1]);
+    if (!/^https?:\/\//.test(link)) continue;
+    const title = m[2].replace(/<[^>]+>/g, "").trim();
+    const snippet = m[3].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    results.push({
+      source: "duckduckgo",
+      name: title.slice(0, 150) || hostOf(link) || "Unknown",
+      business_type: "",
+      industry: "",
+      address: "",
+      city: "",
+      country: "",
+      contact_name: "",
+      contact_role: "",
+      contact_email: emailFrom(snippet),
+      phone: phoneFrom(snippet),
+      whatsapp: "",
+      website: link,
+      lat: null,
+      lon: null,
+      description: snippet.slice(0, 500),
+      match_score: 70,
+      source_link: link,
+    });
+  }
+  return results;
+}
+
+async function searchSearxng(query: string): Promise<NormalizedResult[]> {
+  // Public instances rotate; try a couple of known keyless endpoints.
+  const instances = ["https://searx.be", "https://search.bus-hit.me"];
+  let lastErr = "no instance reachable";
+  for (const base of instances) {
+    try {
+      const res = await timedFetch(`${base}/search?q=${encodeURIComponent(query)}&format=json`, {
+        headers: { "User-Agent": UA },
+      });
+      if (!res.ok) { lastErr = `${base} error ${res.status}`; continue; }
+      const body = await res.json() as { results?: Array<{ title?: string; url?: string; content?: string }> };
+      return (body.results ?? []).slice(0, 20).map((r) => {
+        const link = str(r.url, 500);
+        const content = str(r.content, 500);
+        return {
+          source: "searxng",
+          name: str(r.title, 150) || hostOf(link) || "Unknown",
+          business_type: "",
+          industry: "",
+          address: "",
+          city: "",
+          country: "",
+          contact_name: "",
+          contact_role: "",
+          contact_email: emailFrom(content),
+          phone: phoneFrom(content),
+          whatsapp: "",
+          website: link,
+          lat: null,
+          lon: null,
+          description: content,
+          match_score: 70,
+          source_link: link,
+        };
+      });
+    } catch (err) {
+      lastErr = err instanceof Error ? err.message : String(err);
+    }
+  }
+  throw new Error(`SearXNG unavailable — ${lastErr}`);
+}
+
+async function searchFirecrawl(query: string, key: string): Promise<NormalizedResult[]> {
+  const res = await timedFetch("https://api.firecrawl.dev/v1/search", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, limit: 15 }),
+  });
+  if (!res.ok) throw new Error(`Firecrawl error ${res.status}`);
+  const body = await res.json() as { data?: Array<{ title?: string; url?: string; description?: string; markdown?: string }> };
+  return (body.data ?? []).slice(0, 15).map((r) => {
+    const link = str(r.url, 500);
+    const text = str(r.description, 500) || str(r.markdown, 500).slice(0, 500);
+    return {
+      source: "firecrawl",
+      name: str(r.title, 150) || hostOf(link) || "Unknown",
+      business_type: "",
+      industry: "",
+      address: "",
+      city: "",
+      country: "",
+      contact_name: "",
+      contact_role: "",
+      contact_email: emailFrom(text),
+      phone: phoneFrom(text),
+      whatsapp: "",
+      website: link,
+      lat: null,
+      lon: null,
+      description: text,
+      match_score: 70,
+      source_link: link,
+    };
+  });
+}
+
+async function searchApify(query: string, tokenAndActor: string): Promise<NormalizedResult[]> {
+  const [token, actorId] = tokenAndActor.split("::").map((s) => s.trim());
+  if (!token || !actorId) throw new Error("Apify key must be in the format <token>::<actor-id>");
+  const res = await timedFetch(`https://api.apify.com/v2/acts/${encodeURIComponent(actorId)}/run-sync-get-dataset-items?timeout=60`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ searchStringsArray: [query], maxCrawledPlaces: 20 }),
+  });
+  if (!res.ok) throw new Error(`Apify error ${res.status}`);
+  const rows = await res.json() as Array<Record<string, unknown>>;
+  return rows.slice(0, 20).map((r) => {
+    const name = str(r.title, 150) || str(r.name, 150) || "Unknown";
+    const address = str(r.address, 300);
+    const website = str(r.website, 500) || str(r.url, 500);
+    const phone = str(r.phoneNumber, 24) || phoneFrom(JSON.stringify(r));
+    const lat = num(r.lat ?? r.latitude ?? (r.location as Record<string, unknown> | undefined)?.lat);
+    const lon = num(r.lng ?? r.longitude ?? (r.location as Record<string, unknown> | undefined)?.lng);
+    return {
+      source: "apify",
+      name,
+      business_type: "",
+      industry: "",
+      address,
+      city: str(r.city, 80),
+      country: str(r.country, 80),
+      contact_name: "",
+      contact_role: "",
+      contact_email: emailFrom(JSON.stringify(r)),
+      phone,
+      whatsapp: "",
+      website,
+      lat,
+      lon,
+      description: str(r.description, 500) || address,
+      match_score: 70,
+      source_link: website || `https://www.google.com/maps/search/${encodeURIComponent(name)}`,
+    };
+  });
+}
+
+// Geocode a free-text place via Nominatim (also used as the maps provider).
+async function geocode(text: string): Promise<{ lat: number; lon: number } | null> {
+  try {
+    const res = await timedFetch(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(text)}&format=json&limit=1`,
+      { headers: { "User-Agent": UA } },
+    );
+    if (!res.ok) return null;
+    const rows = await res.json() as Array<{ lat?: string; lon?: string }>;
+    const lat = rows[0]?.lat != null ? Number(rows[0].lat) : NaN;
+    const lon = rows[0]?.lon != null ? Number(rows[0].lon) : NaN;
+    return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Signals mode ----------
+
+function classifySignals(results: NormalizedResult[], companyName: string): Signal[] {
+  const signals: Signal[] = [];
+  for (const r of results) {
+    const text = `${r.name} ${r.description}`.toLowerCase();
+    let kind: Signal["kind"] = "activity";
+    let severity: Signal["severity"] = "info";
+    if (/(funding|raised|series [a-c]|investment|acquisition)/.test(text)) { kind = "funding"; severity = "alert"; }
+    else if (/(hiring|we are hiring|job opening|careers|vacancy)/.test(text)) { kind = "hiring"; severity = "watch"; }
+    else if (/(new website|launch|relaunch|expansion|new office|new branch)/.test(text)) { kind = "website_change"; severity = "watch"; }
+    signals.push({
+      kind,
+      severity,
+      title: r.name.slice(0, 120) || `${companyName} mention`,
+      detail: r.description.slice(0, 300),
+      source: r.source,
+      url: r.source_link,
+    });
+    if (signals.length >= 10) break;
+  }
+  return signals;
+}
+
+// ---------- Handler ----------
+
+Deno.serve(async (req: Request): Promise<Response> => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
+  try {
+    if (req.method !== "POST") return json({ error: "Use POST" }, 405);
+
+    const input = await req.json().catch(() => ({})) as {
+      mode?: string;
+      provider?: string;
+      query?: string;
+      apiKey?: string | null;
+    };
+    const mode = input.mode === "signals" ? "signals" : "search";
+    const provider = (input.provider ?? "duckduckgo").trim();
+    const query = str(input.query, 300);
+    const apiKey = input.apiKey ? str(input.apiKey, 200) : "";
+
+    if (!query) return json({ error: "Provide a search query" }, 400);
+
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    );
+
+    const catalog = await loadCatalog(admin);
+    const catalogTerms = [
+      ...catalog.categories.flatMap((c) => tokens(`${c.name} ${c.keywords}`)),
+      ...catalog.products.flatMap((p) => tokens(`${p.name} ${p.description}`)),
+    ];
+
+    // Route the search to the chosen provider. Nominatim as a "search"
+    // provider answers with geocoded place results (used by the app for
+    // map pins and free lookups).
+    let results: NormalizedResult[];
+    try {
+      switch (provider) {
+        case "serper": results = await searchSerper(query, apiKey); break;
+        case "tavily": results = await searchTavily(query, apiKey); break;
+        case "firecrawl": results = await searchFirecrawl(query, apiKey); break;
+        case "apify": results = await searchApify(query, apiKey); break;
+        case "searxng": results = await searchSearxng(query); break;
+        case "nominatim": {
+          const geo = await geocode(query);
+          results = geo
+            ? [{
+                source: "nominatim", name: query, business_type: "", industry: "",
+                address: query, city: "", country: "", contact_name: "", contact_role: "",
+                contact_email: "", phone: "", whatsapp: "", website: "",
+                lat: geo.lat, lon: geo.lon, description: "Geocoded location", match_score: 70,
+                source_link: "",
+              }]
+            : [];
+          break;
+        }
+        case "duckduckgo":
+        default: results = await searchDuckDuckGo(query);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "search provider failed";
+      return json({ error: `Search provider failed: ${msg}` }, 200);
+    }
+
+    if (mode === "signals") {
+      return json({ signals: classifySignals(results, query) });
+    }
+
+    // Score every result against the live catalog and attach coordinates
+    // for the few keyless results that lack them (bounded to keep latency).
+    const needsGeo = results.filter((r) => r.lat == null && (r.address || r.city || r.country));
+    const geoLimit = Math.min(needsGeo.length, 8);
+    const geoResults = await Promise.allSettled(
+      needsGeo.slice(0, geoLimit).map((r) => geocode([r.name, r.address || r.city || r.country].filter(Boolean).join(" "))),
+    );
+    const geocoded = results.map((r) => {
+      const idx = needsGeo.indexOf(r);
+      if (idx !== -1 && idx < geoLimit) {
+        const g = geoResults[idx];
+        if (g.status === "fulfilled" && g.value) return { ...r, lat: g.value.lat, lon: g.value.lon };
+      }
+      return r;
+    }).map((r) => ({ ...r, match_score: scoreAgainstCatalog(r, catalogTerms) }));
+
+    return json({ results: geocoded });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "live search failed";
+    return json({ error: message }, 500);
+  }
+});
