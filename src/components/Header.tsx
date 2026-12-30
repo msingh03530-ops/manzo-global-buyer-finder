@@ -1,8 +1,8 @@
-import { Globe2, LayoutGrid, KanbanSquare, BookmarkCheck, Send, FlaskConical, Radio, Settings } from 'lucide-react';
+import { Globe2, LayoutGrid, KanbanSquare, BookmarkCheck, Send, FlaskConical, Radio, Settings, Package } from 'lucide-react';
 
 interface Props {
-  view: 'discover' | 'pipeline' | 'saved' | 'outreach';
-  onViewChange: (v: 'discover' | 'pipeline' | 'saved' | 'outreach') => void;
+  view: 'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog';
+  onViewChange: (v: 'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog') => void;
   savedCount: number;
   outreachCount: number;
   mode: 'demo' | 'live';
@@ -58,6 +58,15 @@ export default function Header({ view, onViewChange, savedCount, outreachCount, 
                   {savedCount}
                 </span>
               )}
+            </button>
+            <button
+              onClick={() => onViewChange('catalog')}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+                view === 'catalog' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              <Package size={15} />
+              <span className="hidden lg:inline">Catalog</span>
             </button>
             <button
               onClick={() => onViewChange('outreach')}

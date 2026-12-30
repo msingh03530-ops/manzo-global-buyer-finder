@@ -1,6 +1,18 @@
+import { matchCatalog, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
 import type { Company } from '@/lib/types';
 
 export type PitchChannel = 'email' | 'whatsapp' | 'linkedin' | 'x' | 'wholesale' | 'followup';
+
+export interface CatalogInput {
+  categories: CatalogCategory[];
+  products: CatalogProduct[];
+}
+
+export interface PitchResult {
+  draft: PitchDraft;
+  // null when the catalog has a fitting category for this buyer
+  unmatchedReason: string | null;
+}
 
 export interface PitchDraft {
   subject: string;
@@ -12,10 +24,17 @@ export interface PitchDraft {
   followup: string;
 }
 
+function signoff(): string[] {
+  return ['', ...EMAIL_SIGNOFF];
+}
+
 // Template engine: pure string building from company + product facts.
 // No prices, margins, or discounts are ever invented — the templates
 // only reference "pricing" as a discussion point.
-export function buildPitch(company: Company, product: string): PitchDraft {
+// When a catalog is given, the email/wholesale/followup drafts quote the
+// buyer's matching catalog category and products; if nothing fits, the
+// drafts say so and the result is flagged via unmatchedReason.
+export function buildPitch(company: Company, product: string, catalog?: CatalogInput): PitchResult {
   const query = product.trim();
   const productLine = query || `${company.industry.toLowerCase()} products`;
   const pitchAsBuyer = company.buyer_type !== 'supplier';
@@ -26,7 +45,29 @@ export function buildPitch(company: Company, product: string): PitchDraft {
   const industry = company.industry.toLowerCase() || 'trade';
   const place = [company.city, company.country].filter(Boolean).join(', ');
   const first = company.contact_name ? company.contact_name.split(' ')[0] : '';
-  const signature = `— Manzo Global Enterprise`;
+  const signature = `— Manjit Singh\nYouTube Creator | Manjit Blogger`;
+
+  const match = catalog
+    ? matchCatalog(catalog.categories, catalog.products, {
+        industry: company.industry,
+        businessType: company.business_type,
+        description: company.description,
+        product,
+      })
+    : null;
+  const unmatchedReason = catalog && !match?.category
+    ? 'No category in your product catalog fits this buyer — add a matching category or product, then re-open this draft.'
+    : null;
+
+  const catalogBlock = match?.category
+    ? [
+        `From our ${match.category.name} range, we currently offer:`,
+        ...match.products.map((p) => `• ${p.name}${p.description ? ` — ${p.description}` : ''}`),
+      ].join('\n')
+    : '';
+  const catalogPara = catalogBlock
+    ? `${catalogBlock}\n\nFull specifications and quantity-based pricing are available on request.`
+    : '';
 
   const opener = pitchAsBuyer
     ? `We would like to introduce our company as a reliable source for ${productLine}. We believe ${company.name} could be a strong partner for regular supply, given your presence in the ${industry} market.`
@@ -44,13 +85,12 @@ export function buildPitch(company: Company, product: string): PitchDraft {
     pitchAsBuyer
       ? `We can share our product catalogue, specifications, and best pricing for ${productLine} based on your required quantities and destination.`
       : `Could you please share your product range, specifications, and indicative pricing for ${productLine}? We would be glad to discuss order volumes and delivery schedules.`,
+    ...(catalog ? [catalogPara || `Our current catalog does not include ${productLine} — I can still point you to trusted partners who do.`] : []),
     '',
     `Would you be available for a brief call or reply at your convenience to discuss next steps?`,
     '',
     `Warm regards,`,
-    `[Your Name]`,
-    `Manzo Global Enterprise`,
-    company.contact_email ? '' : '',
+    ...signoff(),
   ]
     .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
     .join('\n');
@@ -87,12 +127,12 @@ export function buildPitch(company: Company, product: string): PitchDraft {
     pitchAsBuyer
       ? `Wholesale programme: bulk order quantities, repeat-supply schedules, and delivery to ${place || 'your location'}. Final pricing depends on volume and destination — share your required quantity and we will send a quotation.`
       : `We buy in bulk on a repeat basis and would like your wholesale terms for ${productLine}. Kindly share your MOQ, price list for volume orders, and delivery timelines.`,
+    ...(catalog ? [catalogPara || `Our current catalog does not cover ${productLine} — happy to suggest alternatives.`] : []),
     '',
     `A short call or reply is all we need to start.`,
     '',
     `Warm regards,`,
-    `[Your Name]`,
-    `Manzo Global Enterprise`,
+    ...signoff(),
   ].join('\n');
 
   const followup = [
@@ -107,18 +147,20 @@ export function buildPitch(company: Company, product: string): PitchDraft {
     `If the timing is not right, a brief "not now" is helpful too — we will circle back later.`,
     '',
     `Warm regards,`,
-    `[Your Name]`,
-    `Manzo Global Enterprise`,
+    ...signoff(),
   ].join('\n');
 
   return {
-    subject: `Partnership Opportunity — ${productLine.charAt(0).toUpperCase() + productLine.slice(1)}`,
-    email,
-    whatsapp,
-    linkedin,
-    x,
-    wholesale,
-    followup,
+    draft: {
+      subject: `Partnership Opportunity — ${productLine.charAt(0).toUpperCase() + productLine.slice(1)}`,
+      email,
+      whatsapp,
+      linkedin,
+      x,
+      wholesale,
+      followup,
+    },
+    unmatchedReason,
   };
 }
 

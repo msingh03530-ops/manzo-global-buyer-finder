@@ -13,11 +13,13 @@ import Pipeline from '@/components/Pipeline';
 import SavedBuyers from '@/components/SavedBuyers';
 import SettingsModal from '@/components/SettingsModal';
 import MapView from '@/components/MapView';
+import ProductCatalog from '@/components/ProductCatalog';
 import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
 import { getAllLeads, putLead, deleteLead as vaultDeleteLead, getKV, setKV } from '@/lib/vault';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_SETTINGS, providerNeedsKey, type AppSettings, type LiveLead, type LiveSearchResponse, type RawLiveResult, type SearchProvider, type MapsProvider } from '@/lib/liveSearch';
+import { fetchCategories, fetchProducts, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
 import type { VaultLead } from '@/lib/vault';
 import type { Company, LeadStatus, SavedBuyerStatus, SavedLead } from '@/lib/types';
 
@@ -48,7 +50,7 @@ async function fetchLiveLeads(
 }
 
 export default function App() {
-  const [view, setView] = useState<'discover' | 'pipeline' | 'saved' | 'outreach'>('discover');
+  const [view, setView] = useState<'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog'>('discover');
   const [companies, setCompanies] = useState<Company[]>([]);
   const [leads, setLeads] = useState<SavedLead[]>([]);
   const [searchCount, setSearchCount] = useState(0);
@@ -69,6 +71,8 @@ export default function App() {
   const [liveSearching, setLiveSearching] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [hasSearchedLive, setHasSearchedLive] = useState(false);
+  const [catalogCategories, setCatalogCategories] = useState<CatalogCategory[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([]);
 
   const mode: 'demo' | 'live' = settings?.mode ?? 'demo';
   const demoMode = mode === 'demo';
@@ -105,6 +109,8 @@ export default function App() {
   useEffect(() => {
     loadSettings();
     loadAll();
+    fetchCategories().then(setCatalogCategories).catch(() => undefined);
+    fetchProducts().then(setCatalogProducts).catch(() => undefined);
   }, [loadSettings, loadAll]);
 
   const leadByCompany = useMemo(() => {
@@ -605,6 +611,8 @@ export default function App() {
           </>
         )}
 
+        {view === 'catalog' && <ProductCatalog />}
+
         {view === 'outreach' && (
           <div className="flex flex-col gap-8">
             <OutreachQueue resendKey={apiKeys.resend ?? null} fromEmail="" />
@@ -704,6 +712,7 @@ export default function App() {
           company={pitchCompany}
           product={applied.product}
           leadId={leadByCompany[pitchCompany.id]?.id ?? null}
+          catalog={{ categories: catalogCategories, products: catalogProducts }}
           onClose={() => setPitchCompany(null)}
         />
       )}

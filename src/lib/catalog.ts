@@ -1,0 +1,93 @@
+import { supabase } from '@/lib/supabase';
+
+export interface CatalogCategory {
+  id: string;
+  name: string;
+  keywords: string;
+  created_at: string;
+}
+
+export interface CatalogProduct {
+  id: string;
+  category_id: string;
+  name: string;
+  description: string;
+  price: number | null;
+  currency: string;
+  created_at: string;
+}
+
+export interface CatalogMatch {
+  category: CatalogCategory | null;
+  products: CatalogProduct[];
+}
+
+export const EMAIL_SIGNOFF = ['Manjit Singh', 'YouTube Creator | Manjit Blogger'] as const;
+
+export async function fetchCategories(): Promise<CatalogCategory[]> {
+  const { data, error } = await supabase
+    .from('product_categories')
+    .select('*')
+    .order('name');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as CatalogCategory[];
+}
+
+export async function fetchProducts(): Promise<CatalogProduct[]> {
+  const { data, error } = await supabase
+    .from('products')
+    .select('*')
+    .order('name');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as CatalogProduct[];
+}
+
+function tokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 2);
+}
+
+// Score how well a category fits a company: category name + keywords are
+// compared against the company's industry, business type, description and
+// product search terms. Returns a score; 0 means no fit at all.
+function scoreCategory(
+  category: CatalogCategory,
+  fields: { industry: string; businessType: string; description: string; product: string },
+): number {
+  const haystack = tokens(
+    [fields.industry, fields.businessType, fields.description, fields.product].join(' '),
+  );
+  const terms = tokens(`${category.name} ${category.keywords}`);
+  if (terms.length === 0) return 0;
+  let score = 0;
+  for (const term of terms) {
+    if (haystack.includes(term)) score += term.length;
+    else if (haystack.some((h) => h.includes(term) || term.includes(h))) score += 1;
+  }
+  return score;
+}
+
+// Pick the best-fitting category (and its products) for a company, or null
+// when nothing in the catalog plausibly matches.
+export function matchCatalog(
+  categories: CatalogCategory[],
+  products: CatalogProduct[],
+  fields: { industry: string; businessType: string; description: string; product: string },
+): CatalogMatch {
+  let best: CatalogCategory | null = null;
+  let bestScore = 0;
+  for (const category of categories) {
+    const s = scoreCategory(category, fields);
+    if (s > bestScore) {
+      best = category;
+      bestScore = s;
+    }
+  }
+  if (!best) return { category: null, products: [] };
+  return {
+    category: best,
+    products: products.filter((p) => p.category_id === best!.id),
+  };
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, Mail, MessageCircle, Copy, Check, Wand2, Radar, MousePointerClick, Eye, Linkedin, Twitter, Package, RefreshCw, Send, Loader2 } from 'lucide-react';
+import { X, Mail, MessageCircle, Copy, Check, Wand2, Radar, MousePointerClick, Eye, Linkedin, Twitter, Package, RefreshCw, Send, Loader2, AlertTriangle } from 'lucide-react';
 import { buildPitch, mailtoUrl, whatsappUrl, xPostUrl, linkedinShareUrl, type PitchChannel } from '@/lib/pitch';
 import { enqueueOutreach, isUnsubscribed } from '@/lib/outreach';
 import { createTracking, fetchTrackingForLead, type TrackingInfo } from '@/lib/signals';
@@ -14,11 +14,12 @@ interface Props {
   company: Company;
   product: string;
   leadId?: string | null;
+  catalog?: { categories: import('@/lib/catalog').CatalogCategory[]; products: import('@/lib/catalog').CatalogProduct[] };
   onClose: () => void;
 }
 
-export default function PitchModal({ company, product, leadId, onClose }: Props) {
-  const draft = buildPitch(company, product);
+export default function PitchModal({ company, product, leadId, catalog, onClose }: Props) {
+  const { draft, unmatchedReason } = buildPitch(company, product, catalog);
   const CHANNEL_TABS: Array<{ key: PitchChannel; label: string; icon: typeof Mail }> = [
     { key: 'email', label: 'Email', icon: Mail },
     { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
@@ -37,6 +38,7 @@ export default function PitchModal({ company, product, leadId, onClose }: Props)
     wholesale: draft.wholesale,
     followup: draft.followup,
   });
+  const [unmatched, setUnmatched] = useState<string | null>(unmatchedReason);
   const [copied, setCopied] = useState(false);
   const [queued, setQueued] = useState<string | null>(null);
   const [queueing, setQueueing] = useState(false);
@@ -194,6 +196,34 @@ export default function PitchModal({ company, product, leadId, onClose }: Props)
               className="w-full px-3.5 py-3 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all resize-none leading-relaxed flex-1"
             />
           </label>
+
+          {unmatched && (
+            <div className="flex items-start gap-2 bg-amber-50 border border-amber-300 text-amber-800 text-[11px] rounded-xl px-3 py-2.5">
+              <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+              <span><strong>Unmatched lead:</strong> {unmatched}</span>
+            </div>
+          )}
+
+          {(tab === 'email' || tab === 'wholesale' || tab === 'followup') && catalog && (
+            <button
+              onClick={() => {
+                const { draft: redraft, unmatchedReason: reason } = buildPitch(company, product, catalog);
+                setSubject(redraft.subject);
+                setTexts({
+                  email: redraft.email,
+                  whatsapp: redraft.whatsapp,
+                  linkedin: redraft.linkedin,
+                  x: redraft.x,
+                  wholesale: redraft.wholesale,
+                  followup: redraft.followup,
+                });
+                setUnmatched(reason);
+              }}
+              className="flex items-center gap-1.5 text-[11px] font-semibold text-yellow-700 hover:text-gray-900 transition-colors self-start"
+            >
+              <RefreshCw size={12} /> Re-draft from the latest catalog
+            </button>
+          )}
 
           {tab === 'email' && trackNote && (
             <div className="flex items-start gap-2 bg-violet-50 border border-violet-200 text-violet-800 text-[11px] rounded-xl px-3 py-2.5">
