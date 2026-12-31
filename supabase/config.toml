@@ -23,3 +23,6 @@ verify_jwt = false
 
 [functions.ceo-agent]
 verify_jwt = false
+
+[functions.cfo-gatekeeper]
+verify_jwt = false
