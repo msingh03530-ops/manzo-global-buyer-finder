@@ -22,7 +22,8 @@ type Draft =
       mrp: string;
       wholesale_price: string;
       stock_quantity: string;
-      moq: string;
+      retail_moq: string;
+      wholesale_moq: string;
       status: 'published' | 'draft';
       photo_url: string;
       purchase_price: string;
@@ -69,7 +70,8 @@ export default function ProductCatalog() {
       mrp: '',
       wholesale_price: '',
       stock_quantity: '',
-      moq: '',
+      retail_moq: '1',
+      wholesale_moq: '',
       status: 'published',
       photo_url: '',
       purchase_price: '',
@@ -86,7 +88,8 @@ export default function ProductCatalog() {
       mrp: p.mrp == null ? '' : String(p.mrp),
       wholesale_price: p.wholesale_price == null ? '' : String(p.wholesale_price),
       stock_quantity: String(p.stock_quantity ?? 0),
-      moq: String(p.moq ?? 1),
+      retail_moq: String(p.retail_moq ?? 1),
+      wholesale_moq: p.wholesale_moq == null ? '' : String(p.wholesale_moq),
       status: p.status === 'draft' ? 'draft' : 'published',
       photo_url: p.photo_url ?? '',
       purchase_price: p.purchase_price == null ? '' : String(p.purchase_price),
@@ -143,8 +146,13 @@ export default function ProductCatalog() {
         };
         const stock = int(draft.stock_quantity, 'Stock quantity', 0);
         if (stock == null) return;
-        const moq = int(draft.moq, 'Minimum order quantity', 1);
-        if (moq == null) return;
+        const retailMoq = int(draft.retail_moq, 'Retail MOQ', 1);
+        if (retailMoq == null) return;
+        if (retailMoq < 1) { setError('Retail MOQ must be at least 1.'); return; }
+        const wholesaleMoq = int(draft.wholesale_moq, 'Wholesale MOQ', 0);
+        if (wholesaleMoq == null) return;
+        const wholesaleMoqFinal = wholesaleMoq === 0 ? null : wholesaleMoq;
+        if (wholesaleMoqFinal != null && wholesaleMoqFinal < 1) { setError('Wholesale MOQ must be at least 1.'); return; }
         const payload = {
           category_id: draft.category_id,
           name,
@@ -154,7 +162,8 @@ export default function ProductCatalog() {
           mrp,
           wholesale_price: wholesalePrice,
           stock_quantity: stock,
-          moq,
+          retail_moq: retailMoq,
+          wholesale_moq: wholesaleMoqFinal,
           status: draft.status,
           photo_url: draft.photo_url.trim(),
           purchase_price: purchasePrice,
@@ -346,7 +355,8 @@ export default function ProductCatalog() {
                               <span className="text-[11px] text-gray-400">MRP ₹ {p.mrp}</span>
                             )}
                             <span className="text-[11px] text-gray-400">stock {p.stock_quantity ?? 0}</span>
-                            {p.moq > 1 && <span className="text-[11px] text-gray-400">MOQ {p.moq}</span>}
+                            {p.retail_moq > 1 && <span className="text-[11px] text-gray-400">retail MOQ {p.retail_moq}</span>}
+                            {p.wholesale_moq != null && <span className="text-[11px] text-gray-400">wholesale MOQ {p.wholesale_moq}</span>}
                           </div>
                         </div>
                         {p.price != null && (
@@ -528,12 +538,22 @@ export default function ProductCatalog() {
                       />
                     </label>
                     <label className="flex flex-col gap-1.5">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Minimum order qty (MOQ)</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Retail MOQ (min. order, default 1)</span>
                       <input
-                        value={draft.moq}
-                        onChange={(e) => setDraft({ ...draft, moq: e.target.value })}
+                        value={draft.retail_moq}
+                        onChange={(e) => setDraft({ ...draft, retail_moq: e.target.value })}
                         inputMode="numeric"
-                        placeholder="e.g. 10"
+                        placeholder="1"
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Wholesale MOQ (optional)</span>
+                      <input
+                        value={draft.wholesale_moq}
+                        onChange={(e) => setDraft({ ...draft, wholesale_moq: e.target.value })}
+                        inputMode="numeric"
+                        placeholder="e.g. 50"
                         className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
                       />
                     </label>
@@ -627,7 +647,7 @@ function supabaseDeleteCategory(id: string) {
   return supabase.from('product_categories').delete().eq('id', id);
 }
 function supabaseInsertProduct(payload: Record<string, unknown>) {
-  return supabase.from('products').insert(payload).select('id, category_id, name, sku, description, price, currency, mrp, wholesale_price, stock_quantity, moq, status, photo_url, purchase_price, created_at').maybeSingle();
+  return supabase.from('products').insert(payload).select('id, category_id, name, sku, description, price, currency, mrp, wholesale_price, stock_quantity, retail_moq, wholesale_moq, status, photo_url, purchase_price, created_at').maybeSingle();
 }
 function supabaseUpdateProduct(id: string, payload: Record<string, unknown>) {
   return supabase.from('products').update(payload).eq('id', id);

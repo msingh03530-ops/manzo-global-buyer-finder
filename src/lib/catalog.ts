@@ -18,7 +18,8 @@ export interface CatalogProduct {
   mrp: number | null;
   wholesale_price: number | null;
   stock_quantity: number;
-  moq: number;
+  retail_moq: number;
+  wholesale_moq: number | null;
   status: 'published' | 'draft';
   photo_url: string;
   purchase_price: number | null;
@@ -44,7 +45,7 @@ export async function fetchCategories(): Promise<CatalogCategory[]> {
 export async function fetchProducts(): Promise<CatalogProduct[]> {
   const { data, error } = await supabase
     .from('products')
-    .select('id, category_id, name, sku, description, price, currency, mrp, wholesale_price, stock_quantity, moq, status, photo_url, purchase_price, created_at')
+    .select('id, category_id, name, sku, description, price, currency, mrp, wholesale_price, stock_quantity, retail_moq, wholesale_moq, status, photo_url, purchase_price, created_at')
     .order('name');
   if (error) throw new Error(error.message);
   return (data ?? []) as CatalogProduct[];
@@ -151,11 +152,13 @@ export function publishedProducts(products: CatalogProduct[]): CatalogProduct[] 
 }
 
 // Quote lines for outreach drafts: SKU when present, description when
-// present, and always an ₹-based price anchor appropriate to the channel.
+// present, with ₹-based price anchors and minimum order quantities —
+// retail MOQ for single-piece buyers, wholesale MOQ for bulk.
 export function productQuoteLine(p: CatalogProduct): string {
   const sku = p.sku ? ` [${p.sku}]` : '';
   const wholesale = p.wholesale_price != null ? ` — wholesale ₹${p.wholesale_price}` : '';
   const single = p.price != null ? ` — ₹${p.price} single piece` : '';
-  const moq = p.moq > 1 ? ` (MOQ ${p.moq})` : '';
-  return `• ${p.name}${sku}${p.description ? ` — ${p.description}` : ''}${wholesale}${single}${moq}`;
+  const retailMoq = p.retail_moq > 1 ? ` (minimum order ${p.retail_moq})` : '';
+  const wholesaleMoq = p.wholesale_moq != null ? ` (bulk minimum order ${p.wholesale_moq})` : '';
+  return `• ${p.name}${sku}${p.description ? ` — ${p.description}` : ''}${wholesale}${wholesaleMoq}${single}${retailMoq}`;
 }
