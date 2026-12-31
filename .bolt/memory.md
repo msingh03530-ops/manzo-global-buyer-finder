@@ -3,13 +3,16 @@
 ## Product intent & audience
 
 - Web app (Vite + React + TypeScript) with photo-analysis (vision extraction) plus PR/outreach features: live search, outreach sending, email tracking, reply handling, AI triage, contacts, signals, and a user-managed Product Catalog. Supabase provides backend, DB, and edge functions.
-- User is a solo creator ("Manjit Singh", YouTube Creator | Manjit Blogger) doing buyer outreach; no sign-in or user profile exists, so identity is fixed. User sometimes writes in Hinglish; respond in the user's language.
+- User is a solo creator ("Manjit Singh", YouTube Creator | Manjit Blogger) doing buyer outreach under "Manzo Global Enterprise"; no sign-in or user profile exists, so identity is fixed. User sometimes writes in Hinglish; respond in the user's language.
 - Outreach emails are generated from the user's own saved catalog, matched against each buyer's category; unmatched leads must be flagged rather than inventing products.
 
 ## Brand personality & voice
 
 - Practical utility tool; email drafts are honest — if no catalog fit, the draft says so instead of fabricating products.
-- Fixed sign-off on all email drafts: "Manjit Singh / YouTube Creator | Manjit Blogger".
+- Emails run a dual identity: business name "Manzo Global Enterprise" for buyer-facing copy; sign-off "Manjit Singh / YouTube Creator | Manjit Blogger" on other drafts. Keep tone plain, no invented claims about stock/SKUs/partners.
+- Email drafts are returned as structured JSON for the app: `{"status":"DRAFT_READY","buyer_mode":"","buyer_type":"","subject":"","body":"","tracked_link":""}` or `{"status":"NO_PRODUCT_MATCH"}` when no DB catalog fit exists.
+- Terminology: always "Order Estimate" (never "Kachha Bill").
+- Buyer segmentation shapes copy: B2B buyers (Importer/Exporter/Distributor/Wholesaler/Dealer/Retailer/Manufacturer/Corporate) get supply/restock framing, MOQ ₹2,500 for bulk/wholesale, no personal tone; B2C Normal Customers get single-piece direct order, COD with ₹100 adjustable advance, and a ask for phone model/wattage.
 
 ## Visual design & UX direction
 
@@ -25,17 +28,18 @@
 
 - Canonical layout: app screens in `src/components/`, data helpers in `src/lib/`, types in `src/`, edge functions in the Supabase folder, DB setup in migrations. Aliases `@/components/...`, `@/lib/...` resolve to `src/`. Root `index.ts` is an edge function, not app entry. If files get flattened at root, restore `src/` layout.
 - After structural changes: verify production build, run type check, redeploy affected edge functions. All 14 migrations applied with RLS enabled; `vision-extract` deployed.
-- Catalog persisted in Supabase DB; the Add/Edit Product form saves directly to the database — no demo/local save path.
-- Every product auto-gets a unique public link `/p/<productId>`.
+- Catalog persisted in Supabase DB; the Add/Edit Product form saves directly to the database — no demo/local save path. Every product auto-gets a unique public link `/p/<productId>`.
 - Purchase price is strictly internal (margin reference only); never render on public views.
-- Outreach email product lines use tracked redirect `/r/<leadId>/<productId>`: logs the click (lead + product) in DB, then renders the clean standalone product page.
-- No sign-in/profile exists by design — sign-off identity is fixed in code.
-- User preference: no hardcoded industry or demo data anywhere; search driven entirely by the user's saved catalog.
-- `live-search` rebuilt and deployed (catalog-driven): reads saved catalog from DB, scores real web results against category keywords, builds queries from filter keywords, extracts emails/phones/websites, geocodes via OpenStreetMap; search provider set in Settings (DuckDuckGo/SearXNG keyless; Serper/Tavily/Firecrawl/Apify use saved key). Also powers company signal scans. Service-role grant added.
+- Outreach email product lines use tracked redirect `/r/<leadId>/<productId>`: logs the click (lead + product) in DB, then renders the clean standalone product page. `/p/` links are acceptable in plain drafts; the app swaps in tracked links for saved leads.
+- No sign-in/profile exists by design — identity is fixed in code.
+- User preference: no hardcoded industry or demo data anywhere; search and email drafts driven entirely by the user's saved catalog (currently a single "Charger" product).
+- `live-search` rebuilt and deployed (catalog-driven): reads saved catalog from DB, scores real web results against category keywords, extracts emails/phones/websites, geocodes via OpenStreetMap; search provider set in Settings (DuckDuckGo/SearXNG keyless; Serper/Tavily/Firecrawl/Apify use saved key). Also powers company signal scans. Service-role grant added.
 - Scope discipline: follow user's explicit sequencing (e.g. rebuild only `live-search` when told not to touch other functions).
+- MOQ (₹2,500 bulk) and COD terms (₹100 advance, adjustable on delivery) are the user's stated commercial terms — reuse verbatim in matching drafts, not invented.
 
 ## Open questions & assumptions
 
 - Four edge functions still missing and undeployed: `send-outreach`, `track-email`, `reply-webhook`, `ai-triage`; those features remain unavailable until the user requests rebuilds. Frontend already knows their endpoints. Per-lead click counts from `/r/` redirects are logged in DB but not yet surfaced in the tracking stats view.
 - Cause of the original file flattening is unknown; watch for recurrence.
 - Exact design requirements beyond implemented patterns not yet stated by the user.
+- Catalog is minimal (one product); B2B/B2C variant coverage and further product lines depend on user's future catalog entries.
