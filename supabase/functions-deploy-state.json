@@ -28,6 +28,10 @@
     "vision-extract": {
       "hasChanged": false,
       "hash": "38525286e38f2ebe21f3a9caff5d33b0620fbf75bb3e09f6494159224f3a7a3a"
+    },
+    "ai-hr": {
+      "hasChanged": false,
+      "hash": "4628c7e3572b9e359ebc647c07758a8db75f482d7aa6baa3d47efc343e6d773b"
     }
   }
 }
