@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileText, Loader2, Download, Copy, Check, RefreshCw, Package } from 'lucide-react';
+import { FileText, Loader2, Download, Copy, Check, RefreshCw, Package, Eye, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 interface EstimateRow {
@@ -21,7 +21,7 @@ interface EstimateRow {
   line_total: number | null;
   status: 'submitted' | 'received' | 'reviewed';
   created_at: string;
-  products: { name: string; sku: string } | { name: string; sku: string }[] | null;
+  products: { name: string; sku: string; photo_url: string } | { name: string; sku: string; photo_url: string }[] | null;
 }
 
 const FN_BASE = `${import.meta.env.VITE_SUPABASE_URL as string}/functions/v1/product-page`;
@@ -31,13 +31,14 @@ export default function EstimatesPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<EstimateRow | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     const { data, error: err } = await supabase
       .from('order_estimates')
-      .select('id, reference, buyer_name, contact_person, phone, email, address1, address2, city, state, postal_code, gstin, tier, quantity, unit_price, line_total, status, created_at, products(name, sku)')
+      .select('id, reference, buyer_name, contact_person, phone, email, address1, address2, city, state, postal_code, gstin, tier, quantity, unit_price, line_total, status, created_at, products(name, sku, photo_url)')
       .order('created_at', { ascending: false })
       .limit(200);
     if (err) {
@@ -168,6 +169,12 @@ export default function EstimatesPanel() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => setPreview(r)}
+                    className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 bg-white border border-gray-200 hover:border-yellow-400 px-3 py-2 rounded-xl transition-colors"
+                  >
+                    <Eye size={13} /> Preview
+                  </button>
                   <a
                     href={`${FN_BASE}/pdf?ref=${r.id}`}
                     target="_blank"
@@ -205,6 +212,107 @@ export default function EstimatesPanel() {
           })}
         </div>
       )}
+
+      {preview && (() => {
+        const prod = Array.isArray(preview.products) ? preview.products[0] : preview.products;
+        const money = (n: number) => `₹ ${Number(n).toLocaleString('en-IN')}`;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setPreview(null)} />
+            <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white">
+                <h3 className="font-bold text-gray-900">Order Estimate — Preview</h3>
+                <button onClick={() => setPreview(null)} className="p-2 rounded-full hover:bg-gray-100 text-gray-500" aria-label="Close">
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="p-5 flex flex-col gap-4 text-sm">
+                <div className="text-center">
+                  <p className="text-lg font-extrabold tracking-tight text-gray-900">Order Estimate</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Non-tax estimate · {preview.reference} · {new Date(preview.created_at).toLocaleDateString('en-IN')}
+                  </p>
+                </div>
+
+                <div className="flex gap-3 items-center bg-gray-50 border border-gray-100 rounded-xl p-3">
+                  {prod?.photo_url ? (
+                    <img src={prod.photo_url} alt="" className="w-16 h-16 rounded-lg object-cover border border-gray-100 shrink-0" />
+                  ) : (
+                    <span className="flex items-center justify-center w-16 h-16 rounded-lg bg-gray-100 text-gray-300 shrink-0">
+                      <Package size={22} />
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-gray-900 truncate">{prod?.name ?? '—'}</p>
+                    {prod?.sku && <p className="text-xs text-gray-400">SKU: {prod.sku}</p>}
+                    <p className="text-xs text-gray-500">
+                      {preview.tier === 'bulk' ? 'Bulk / Reseller' : 'Single Buyer'} · {preview.quantity} pcs
+                    </p>
+                  </div>
+                </div>
+
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-gray-400 uppercase tracking-wide text-[10px]">
+                      <th className="text-left py-1.5 font-semibold">Item</th>
+                      <th className="text-right py-1.5 font-semibold">Qty</th>
+                      <th className="text-right py-1.5 font-semibold">Unit ₹</th>
+                      <th className="text-right py-1.5 font-semibold">Total ₹</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-t border-gray-100">
+                      <td className="py-2">{prod?.name ?? '—'}{prod?.sku ? ` [${prod.sku}]` : ''}</td>
+                      <td className="py-2 text-right">{preview.quantity}</td>
+                      <td className="py-2 text-right">{preview.unit_price != null ? money(preview.unit_price) : '—'}</td>
+                      <td className="py-2 text-right font-semibold">{preview.line_total != null ? money(preview.line_total) : 'On request'}</td>
+                    </tr>
+                    <tr className="border-t-2 border-gray-200">
+                      <td className="py-2 font-bold" colSpan={3}>Estimate total (payable)</td>
+                      <td className="py-2 text-right font-extrabold">{preview.line_total != null ? money(preview.line_total) : 'On request'}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div className="bg-gray-50 border border-gray-100 rounded-xl p-3 text-xs text-gray-600 leading-relaxed">
+                  <p className="font-bold text-gray-900">{preview.buyer_name}{preview.contact_person ? ` · ${preview.contact_person}` : ''}</p>
+                  <p>{preview.phone} · {preview.email}</p>
+                  <p>{[preview.address1, preview.address2, preview.city, preview.state, preview.postal_code].filter(Boolean).join(', ')}</p>
+                  {preview.gstin && <p>GSTIN: {preview.gstin}</p>}
+                </div>
+
+                <p className="text-[11px] text-gray-400 leading-relaxed">
+                  Payment is confirmed manually on WhatsApp or email after both sides agree — no online payment is taken on this estimate.
+                </p>
+
+                <div className="text-center text-xs text-gray-500 leading-relaxed border-t border-gray-100 pt-3">
+                  <p className="font-bold text-gray-900">Manjit Singh</p>
+                  <p>Manzo Global Enterprise</p>
+                  <p>YouTube Creator | Manjit Blogger</p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <a
+                    href={`${FN_BASE}/pdf?ref=${preview.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-gray-900 bg-yellow-400 hover:bg-yellow-300 px-4 py-2.5 rounded-xl transition-colors"
+                  >
+                    <Download size={15} /> Download PDF
+                  </a>
+                  <button
+                    onClick={() => void copySummary(preview)}
+                    className="flex-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-gray-600 bg-white border border-gray-200 hover:border-yellow-400 px-4 py-2.5 rounded-xl transition-colors"
+                  >
+                    {copiedId === preview.id ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+                    {copiedId === preview.id ? 'Copied!' : 'Copy Estimate Summary'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
