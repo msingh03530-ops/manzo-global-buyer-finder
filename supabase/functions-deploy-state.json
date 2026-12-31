@@ -7,15 +7,15 @@
     },
     "product-page": {
       "hasChanged": false,
-      "hash": "1355b838bed974ab1013751b6c3dd2174861b1ec435ef0474629950e95d63ce2"
-    },
-    "vision-extract": {
-      "hasChanged": false,
-      "hash": "38525286e38f2ebe21f3a9caff5d33b0620fbf75bb3e09f6494159224f3a7a3a"
+      "hash": "d9fcd0d3a1df0c9228b21a8f91e519b1151a475df8f6c71e48a7392b764a0afb"
     },
     "track-email": {
       "hasChanged": false,
       "hash": "9a12a37f5c3b298e40896611983bb7de3e66fc44098c0612ae382466dd2e64f1"
+    },
+    "vision-extract": {
+      "hasChanged": false,
+      "hash": "38525286e38f2ebe21f3a9caff5d33b0620fbf75bb3e09f6494159224f3a7a3a"
     }
   }
 }
