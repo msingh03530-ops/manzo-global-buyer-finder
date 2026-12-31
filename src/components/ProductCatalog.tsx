@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Package, Plus, Pencil, Trash2, Loader2, FolderPlus, Tag, Check, X, AlertTriangle, Link2, Camera, Lock } from 'lucide-react';
+import { Package, Plus, Pencil, Trash2, Loader2, FolderPlus, Tag, Check, X, AlertTriangle, Link2, Camera, Lock, RefreshCw, Wand2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
   fetchCategories,
@@ -17,6 +17,7 @@ type Draft =
       category_id: string;
       name: string;
       sku: string;
+      skuAutoFilled: boolean;
       description: string;
       price: string;
       mrp: string;
@@ -65,6 +66,7 @@ export default function ProductCatalog() {
       category_id,
       name: '',
       sku: '',
+      skuAutoFilled: false,
       description: '',
       price: '',
       mrp: '',
@@ -83,6 +85,7 @@ export default function ProductCatalog() {
       category_id: p.category_id,
       name: p.name,
       sku: p.sku ?? '',
+      skuAutoFilled: false,
       description: p.description,
       price: p.price == null ? '' : String(p.price),
       mrp: p.mrp == null ? '' : String(p.mrp),
@@ -217,6 +220,18 @@ export default function ProductCatalog() {
     }
     setCopiedId(p.id);
     setTimeout(() => setCopiedId((cur) => (cur === p.id ? null : cur)), 2000);
+  };
+
+  // Auto-generate a unique SKU from the product name; the seller can always
+  // edit it. Uniqueness is checked against the loaded catalog.
+  const makeSku = (name: string): string => {
+    const base = (name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '').slice(0, 3) || 'MGE');
+    let candidate = '';
+    do {
+      const rand = Math.random().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6).padEnd(6, '0');
+      candidate = `${base}-${rand}`;
+    } while (products.some((p) => p.sku === candidate));
+    return candidate;
   };
 
   const pickPhoto = (file: File | null) => {
@@ -438,21 +453,41 @@ export default function ProductCatalog() {
                   <input
                     autoFocus
                     value={draft.name}
-                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      setDraft((cur) => {
+                        if (cur?.kind !== 'product') return cur;
+                        // Auto-fill the SKU from the first typed characters of
+                        // the name; the seller can always edit or regenerate.
+                        const sku = !cur.skuAutoFilled && !cur.sku.trim() && name.trim()
+                          ? makeSku(name)
+                          : cur.sku;
+                        return { ...cur, name, sku, skuAutoFilled: name.trim().length > 0 };
+                      });
+                    }}
                     placeholder="e.g. 65W USB-C Fast Charger"
                     className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
                   />
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="flex flex-col gap-1.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">SKU / ID (optional)</span>
-                    <input
-                      value={draft.sku}
-                      onChange={(e) => setDraft({ ...draft, sku: e.target.value })}
-                      placeholder="e.g. CHG-65W-01"
-                      className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
-                    />
-                  </label>
+                  <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                    SKU / ID (auto-generated, editable)
+                    <button
+                      type="button"
+                      onClick={() => setDraft({ ...draft, sku: makeSku(draft.name) })}
+                      className="flex items-center gap-1 text-[11px] font-semibold text-yellow-700 hover:text-gray-900 uppercase tracking-wide transition-colors"
+                    >
+                      <RefreshCw size={11} /> Regenerate
+                    </button>
+                  </span>
+                  <input
+                    value={draft.sku}
+                    onChange={(e) => setDraft({ ...draft, sku: e.target.value })}
+                    placeholder="e.g. CHG-65W-01"
+                    className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                  />
+                </label>
                   <label className="flex flex-col gap-1.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Category</span>
                     <select

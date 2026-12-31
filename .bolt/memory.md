@@ -12,14 +12,15 @@
 - Emails run a dual identity: business name "Manzo Global Enterprise" for buyer-facing copy; sign-off "Manjit Singh / YouTube Creator | Manjit Blogger" on other drafts. Keep tone plain, no invented claims about stock/SKUs/partners.
 - Email drafts are returned as structured JSON for the app: `{"status":"DRAFT_READY","buyer_mode":"","buyer_type":"","subject":"","body":"","tracked_link":""}` or `{"status":"NO_PRODUCT_MATCH"}` when no DB catalog fit exists.
 - Terminology: always "Order Estimate" (never "Kachha Bill").
-- Buyer segmentation shapes copy: B2B buyers (Importer/Exporter/Distributor/Wholesaler/Dealer/Retailer/Manufacturer/Corporate) get supply/restock framing, MOQ ₹2,500 for bulk/wholesale, no personal tone; B2C Normal Customers get single-piece direct order, COD with ₹100 adjustable advance, and a ask for phone model/wattage.
+- Buyer segmentation shapes copy: B2B buyers (Importer/Exporter/Distributor/Wholesaler/Dealer/Retailer/Manufacturer/Corporate) get supply/restock framing, MOQ ₹2,500 for bulk/wholesale, no personal tone; B2C Normal Customers get single-piece direct order, COD with ₹100 adjustable advance, and an ask for phone model/wattage.
 
 ## Visual design & UX direction
 
 - Tailwind CSS; top navigation with view buttons (app screens as separate views, e.g. "Catalog" tab).
-- Catalog UX: categories with optional matching keywords; products with name, description, selling price, optional photo, optional internal purchase price; inline add/edit/delete; starts empty — never seed demo items.
-- Photo field supports paste-a-URL or small device upload; photos show as thumbnails in catalog and on the public product page.
-- Purchase Price field marked with a lock icon ("internal — never shown to buyers"); visible only in the user's catalog list, never on public views or email drafts.
+- Catalog UX: categories with optional matching keywords; products with name, auto-generated editable SKU, description, selling price, optional photo, optional internal purchase price; inline add/edit/delete; starts empty — never seed demo items.
+- SKU auto-generates as the user types the product name (name prefix + random code, e.g. `65WUSB-X7K2P1`), with duplicate check against existing catalog; user can edit manually or click "Regenerate".
+- Photo field supports paste-a-URL or small device upload (~400 KB limit); photos show as thumbnails in catalog and on the public product page.
+- Purchase Price field marked with a lock icon ("internal — never shown to buyers"); visible only in the user's catalog list, never on public views, buyer pages, or Order Estimate PDFs.
 - Each product row has a "Copy Link" button for its public link.
 - Public product page (/p/<productId>) is clean/standalone: photo, name, description, category, selling price only.
 - Unmatched leads get an amber "Unmatched lead" banner in the pitch modal; "Re-draft from the latest catalog" link re-generates after catalog edits.
@@ -28,9 +29,9 @@
 
 - Canonical layout: app screens in `src/components/`, data helpers in `src/lib/`, types in `src/`, edge functions in the Supabase folder, DB setup in migrations. Aliases `@/components/...`, `@/lib/...` resolve to `src/`. Root `index.ts` is an edge function, not app entry. If files get flattened at root, restore `src/` layout.
 - After structural changes: verify production build, run type check, redeploy affected edge functions. All 14 migrations applied with RLS enabled; `vision-extract` deployed.
-- Catalog persisted in Supabase DB; the Add/Edit Product form saves directly to the database — no demo/local save path. Every product auto-gets a unique public link `/p/<productId>`.
-- Purchase price is strictly internal (margin reference only); never render on public views.
-- Outreach email product lines use tracked redirect `/r/<leadId>/<productId>`: logs the click (lead + product) in DB, then renders the clean standalone product page. `/p/` links are acceptable in plain drafts; the app swaps in tracked links for saved leads.
+- Catalog persisted in Supabase DB; the Add/Edit Product form saves directly to the database — no demo/local save path. Every product auto-gets a unique public link `/p/<productId>` and a unique SKU (SKU column already in DB; no new migration was needed).
+- Purchase price is strictly internal (margin reference only); never render on public views or Order Estimate PDFs.
+- Outreach email product lines use tracked redirect `/r/<leadId>/<productId>?trk=<trackingNo>`: logs the click (lead + product) in DB, then renders the clean standalone product page. `/p/` links are acceptable in plain drafts; the app swaps in tracked links for saved leads.
 - No sign-in/profile exists by design — identity is fixed in code.
 - User preference: no hardcoded industry or demo data anywhere; search and email drafts driven entirely by the user's saved catalog (currently a single "Charger" product).
 - `live-search` rebuilt and deployed (catalog-driven): reads saved catalog from DB, scores real web results against category keywords, extracts emails/phones/websites, geocodes via OpenStreetMap; search provider set in Settings (DuckDuckGo/SearXNG keyless; Serper/Tavily/Firecrawl/Apify use saved key). Also powers company signal scans. Service-role grant added.
