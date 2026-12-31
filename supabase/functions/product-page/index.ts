@@ -40,13 +40,14 @@ function rupees(n: number): string {
   return `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
-function page(title: string, body: string): string {
+function page(title: string, body: string, pricingData = ""): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>${esc(title)}</title>
+${pricingData ? `<script type="application/json" id="pricing">${pricingData}</script>` : ""}
 <style>
   body { margin:0; background:#f6f5f1; color:#111827; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .wrap { max-width:560px; margin:0 auto; padding:32px 16px 48px; }
@@ -71,6 +72,17 @@ function page(title: string, body: string): string {
   .row.total { border-top:1px solid #f3f4f6; padding-top:10px; margin-top:4px; }
   .row.total .v { font-size:18px; font-weight:800; }
   .muted { font-size:11.5px; color:#9ca3af; margin-top:12px; line-height:1.6; }
+  .tiers { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
+  .tier { position:relative; border:1.5px solid #e5e7eb; border-radius:12px; padding:10px 12px; cursor:pointer; background:#fff; }
+  .tier input { position:absolute; opacity:0; }
+  .tier .tname { font-size:12px; font-weight:700; color:#111827; }
+  .tier .tprice { font-size:13px; color:#6b7280; margin-top:2px; }
+  .tier.sel { border-color:#f59e0b; background:#fffbeb; }
+  .tier.dis { opacity:.45; cursor:not-allowed; }
+  .qty { display:flex; align-items:center; gap:10px; margin:0 0 14px; }
+  .qty input { width:90px; padding:8px 10px; border:1px solid #e5e7eb; border-radius:10px; font-size:14px; }
+  .notice { display:none; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; font-size:12px; border-radius:10px; padding:10px 12px; margin:0 0 12px; line-height:1.5; }
+  .notice.on { display:block; }
   .foot { margin-top:24px; text-align:center; font-size:12px; color:#9ca3af; line-height:1.7; }
   .foot .name { color:#374151; font-weight:700; }
 </style>
@@ -87,6 +99,56 @@ function page(title: string, body: string): string {
   </div>
   <div class="card">${body}</div>
 </div>
+<script>
+(function () {
+  var el = document.getElementById('pricing');
+  if (!el) return;
+  var d = JSON.parse(el.textContent);
+  var BULK_MIN = 2500; // minimum order value (₹) for bulk / reseller tier
+
+  function tier() {
+    var t = document.querySelector('input[name="tier"]:checked');
+    return t ? t.value : 'single';
+  }
+  function qty() {
+    var q = parseInt(document.getElementById('qty').value, 10);
+    return isNaN(q) || q < 1 ? 0 : q;
+  }
+  function fmt(n) { return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+
+  window.updateEstimate = function () {
+    var isBulk = tier() === 'bulk';
+    var q = qty();
+    var notice = document.getElementById('bulk-notice');
+    var unitEl = document.getElementById('unit');
+    var totalEl = document.getElementById('total');
+    document.getElementById('tier-single').classList.toggle('sel', !isBulk);
+    document.getElementById('tier-bulk').classList.toggle('sel', isBulk);
+
+    var unit = isBulk ? d.wholesale : d.retail;
+    var min = isBulk ? (d.wholesaleMoq || 1) : d.retailMoq;
+    var belowBulkMin = isBulk && unit != null && q > 0 && unit * q < BULK_MIN;
+    if (belowBulkMin) {
+      notice.textContent = 'Bulk orders have a minimum value of ' + fmt(BULK_MIN) +
+        '. At ' + q + ' pcs your order is ' + fmt(unit * q) + ' — add more pieces or reply to the email and we will work it out.';
+      notice.className = 'notice on';
+    } else {
+      notice.className = 'notice';
+    }
+
+    if (q < min || unit == null) {
+      unitEl.textContent = unit == null ? 'On request' : fmt(unit);
+      totalEl.textContent = 'Set quantity \u2265 ' + min;
+      return;
+    }
+    unitEl.textContent = fmt(unit) + ' / pc';
+    totalEl.textContent = fmt(unit * q);
+  };
+
+  document.getElementById('qty').addEventListener('input', updateEstimate);
+  updateEstimate();
+})();
+</script>
 </body>
 </html>`;
 }
@@ -173,22 +235,39 @@ Deno.serve(async (req: Request): Promise<Response> => {
       ? `<img src="${esc(row.photo_url)}" alt="${esc(row.name)}" />`
       : "";
 
+    const hasSingle = row.price != null;
+    const hasBulk = row.wholesale_price != null;
+    const bulkMoq = row.wholesale_moq ?? null;
+    const retailMoq = row.retail_moq > 0 ? row.retail_moq : 1;
+
     const estimateRows: string[] = [];
-    if (row.price != null) {
-      estimateRows.push(`<div class="row"><span class="k">Single piece</span><span class="v">${rupees(row.price)}</span></div>`);
-    }
-    if (row.mrp != null) {
-      estimateRows.push(`<div class="row"><span class="k">MRP</span><span class="v">${rupees(row.mrp)}</span></div>`);
-    }
-    if (row.wholesale_price != null) {
-      const bulkMoq = row.wholesale_moq != null ? ` (min. order ${row.wholesale_moq} pcs)` : "";
-      estimateRows.push(`<div class="row"><span class="k">Bulk / wholesale${esc(bulkMoq)}</span><span class="v">${rupees(row.wholesale_price)}</span></div>`);
-    }
-    if (row.price == null && row.wholesale_price == null) {
+    if (!hasSingle && !hasBulk) {
       estimateRows.push(`<div class="row"><span class="k">Price</span><span class="v">On request</span></div>`);
     }
-    const moqNote = row.retail_moq > 1
-      ? `<p class="muted">Minimum order for single-piece purchase: ${row.retail_moq} pcs.</p>`
+    const estimateHtml = estimateRows.length > 0
+      ? `<div class="rows">${estimateRows.join("")}</div>`
+      : `<div class="tiers">
+          ${hasSingle ? `<label class="tier sel" id="tier-single"><input type="radio" name="tier" value="single" checked onchange="updateEstimate()" /><span class="tname">Single Buyer</span><span class="tprice">${rupees(row.price!)} / pc (min ${retailMoq})</span></label>` : ""}
+          ${hasBulk ? `<label class="tier" id="tier-bulk"><input type="radio" name="tier" value="bulk" onchange="updateEstimate()" /><span class="tname">Seller / Reseller</span><span class="tprice">${rupees(row.wholesale_price!)} / pc${bulkMoq ? ` (min ${bulkMoq})` : ""}</span></label>` : ""}
+        </div>
+        <div class="qty">
+          <label for="qty" style="font-size:12px;color:#6b7280;font-weight:600;">Quantity (pcs)</label>
+          <input id="qty" type="number" min="${retailMoq}" value="${retailMoq}" oninput="updateEstimate()" />
+        </div>
+        <div class="notice" id="bulk-notice"></div>
+        <div class="rows">
+          <div class="row"><span class="k">Unit price</span><span class="v" id="unit">—</span></div>
+          ${row.mrp != null ? `<div class="row"><span class="k">MRP</span><span class="v">${rupees(row.mrp)}</span></div>` : ""}
+          <div class="row total"><span class="k">${esc(ESTIMATE_LABEL)}</span><span class="v" id="total">—</span></div>
+        </div>`;
+
+    const pricingData = (hasSingle || hasBulk)
+      ? JSON.stringify({
+          retail: row.price,
+          wholesale: row.wholesale_price,
+          retailMoq,
+          wholesaleMoq: bulkMoq,
+        }).replace(/</g, "\\u003c")
       : "";
 
     const html = page(
@@ -199,12 +278,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
         ${row.description ? `<p class="desc">${esc(row.description)}</p>` : ""}
         <div class="estimate">
           <p class="label">${esc(ESTIMATE_LABEL)}</p>
-          <div class="rows">${estimateRows.join("")}</div>
-          ${moqNote}
+          ${estimateHtml}
           <p class="muted">To confirm this ${esc(ESTIMATE_LABEL.toLowerCase())}, reply to the email you received — we will share the final amount for your quantity.</p>
         </div>
         <div class="foot"><span class="name">Manjit Singh</span><br/>${esc(BRAND_NAME)}<br/>YouTube Creator | Manjit Blogger</div>
       </div>`,
+      pricingData,
     );
 
     return new Response(html, { headers: { ...corsHeaders, "Content-Type": "text/html; charset=utf-8" } });
