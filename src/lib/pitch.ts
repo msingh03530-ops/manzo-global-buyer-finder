@@ -1,4 +1,4 @@
-import { matchCatalog, publishedProducts, trackedProductUrl, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
+import { matchCatalog, publishedProducts, productQuoteLine, trackedProductUrl, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
 import type { Company } from '@/lib/types';
 
 export type PitchChannel = 'email' | 'whatsapp' | 'linkedin' | 'x' | 'wholesale' | 'followup';
@@ -15,7 +15,8 @@ export interface CatalogInput {
 
 export interface PitchResult {
   draft: PitchDraft;
-  // null when the catalog has a fitting category for this buyer
+  // "NO_PRODUCT_MATCH" result: nothing in the published catalog fits this
+  // buyer, so no draft is generated at all.
   unmatchedReason: string | null;
   // set when tracked links cannot be built (missing lead/tracking no.)
   draftBlocked: string | null;
@@ -31,152 +32,144 @@ export interface PitchDraft {
   followup: string;
 }
 
+const NO_MATCH_REASON =
+  'No published product in your catalog matches this buyer — no draft generated (NO_PRODUCT_MATCH). Add a matching category/product or publish one, then re-draft.';
+
 function signoff(): string[] {
-  return ['', ...EMAIL_SIGNOFF];
+  return ['Manjit Singh', 'Manzo Global Enterprise', ...EMAIL_SIGNOFF];
 }
 
-// Template engine: pure string building from company + product facts.
-// No prices, margins, or discounts are ever invented — the templates
-// only reference "pricing" as a discussion point.
-// When a catalog is given, the email/wholesale/followup drafts quote the
-// buyer's matching catalog category and products; if nothing fits, the
-// drafts say so and the result is flagged via unmatchedReason.
+function emptyDraft(): PitchDraft {
+  return { subject: '', email: '', whatsapp: '', linkedin: '', x: '', wholesale: '', followup: '' };
+}
+
+// Template engine: builds drafts ONLY from published DB catalog products.
+// Strict anti-hallucination rules:
+//   - No catalog match (published products only) -> no draft, NO_PRODUCT_MATCH.
+//   - Never claim "international", "established", partners, or network reach.
+//     Positioning is fixed: a new business venture supplying mobile
+//     accessories and affordable consumer electronics — only DB items.
+//   - The CTA is always a simple email reply, never a phone call.
+//   - Signature is always Manjit Singh / Manzo Global Enterprise /
+//     YouTube Creator | Manjit Blogger.
+//   - No prices, margins, or stock claims are invented; quoted prices/MOQ
+//     come straight from the catalog product rows.
 export function buildPitch(company: Company, product: string, catalog?: CatalogInput): PitchResult {
   const query = product.trim();
-  const productLine = query || `${company.industry.toLowerCase()} products`;
-  const pitchAsBuyer = company.buyer_type !== 'supplier';
-
-  // Missing buyer details or a valid tracked link must block the draft —
-  // never fall back to a generic email or a fabricated link.
-  let draftBlocked: string | null = null;
-  if (catalog) {
-    if (!catalog.leadId || !catalog.trackingNo) {
-      draftBlocked = 'Save this lead and create its tracking number first — emails only go out with tracked product links.';
-    } else if (!company.contact_email) {
-      draftBlocked = 'No buyer email on file for this lead — add a contact email before drafting.';
-    }
-  }
-
   const typeLabel = company.business_type
     ? company.business_type.charAt(0).toUpperCase() + company.business_type.slice(1)
     : 'trading company';
-  const industry = company.industry.toLowerCase() || 'trade';
-  const place = [company.city, company.country].filter(Boolean).join(', ');
-  const first = company.contact_name ? company.contact_name.split(' ')[0] : '';
-  const signature = `— Manjit Singh\nYouTube Creator | Manjit Blogger`;
 
+  // Tracked-link guard: without lead + tracking number or a buyer email,
+  // the draft is blocked instead of falling back to an untracked link.
+  let draftBlocked: string | null = null;
+  if (!catalog) {
+    draftBlocked = 'Catalog not loaded — drafts are only generated from your saved DB catalog.';
+  } else if (!catalog.leadId || !catalog.trackingNo) {
+    draftBlocked = 'Save this lead and create its tracking number first — emails only go out with tracked product links.';
+  } else if (!company.contact_email) {
+    draftBlocked = 'No buyer email on file for this lead — add a contact email before drafting.';
+  }
+
+  // Catalogue match first: published products only. No match -> stop.
   const match = catalog
-    ? matchCatalog(catalog.categories, catalog.products, {
+    ? matchCatalog(catalog.categories, publishedProducts(catalog.products), {
         industry: company.industry,
         businessType: company.business_type,
         description: company.description,
         product,
       })
     : null;
-  const unmatchedReason = catalog && !match?.category
-    ? 'No category in your product catalog fits this buyer — add a matching category or product, then re-open this draft.'
-    : null;
+  const matchedCategory = match?.category ?? null;
+  const matchedProducts = matchedCategory && match ? publishedProducts(match.products) : [];
+  if (!matchedCategory || matchedProducts.length === 0) {
+    return { draft: emptyDraft(), unmatchedReason: NO_MATCH_REASON, draftBlocked: null };
+  }
 
-  const catalogBlock = match?.category
-    ? [
-        `From our ${match.category.name} range, we currently offer:`,
-        ...publishedProducts(match.products).map((p) => {
-          const link = catalog?.leadId && catalog?.trackingNo
-            ? trackedProductUrl(catalog.leadId, p.id, catalog.trackingNo)
-            : '';
-          // Without a tracked link no product line is emitted at all.
-          return link ? `• ${p.name}${p.description ? ` — ${p.description}` : ''}\n  ${link}` : '';
-        }).filter(Boolean),
-      ].filter((line) => line.startsWith('From our') || !line.startsWith('•')).join('\n')
-    : '';
-  const catalogPara = catalogBlock
-    ? `${catalogBlock}\n\nFull specifications and quantity-based pricing are available on request.`
-    : '';
+  const trackedLink = (p: CatalogProduct): string =>
+    catalog?.leadId && catalog?.trackingNo ? trackedProductUrl(catalog.leadId, p.id, catalog.trackingNo) : '';
 
-  const opener = pitchAsBuyer
-    ? `We would like to introduce our company as a reliable source for ${productLine}. We believe ${company.name} could be a strong partner for regular supply, given your presence in the ${industry} market.`
-    : `We are looking to establish a long-term supply relationship for ${productLine}, and ${company.name}'s ${typeLabel.toLowerCase()} profile in the ${industry} market caught our attention.`;
+  const catalogBlock = [
+    `From our ${matchedCategory.name} range, we currently offer:`,
+    ...matchedProducts.map((p) => {
+      const link = trackedLink(p);
+      // Without a valid tracked link no product line is emitted at all.
+      return link ? `${productQuoteLine(p)}\n  ${link}` : '';
+    }).filter(Boolean),
+  ].join('\n');
+
+  const place = [company.city, company.country].filter(Boolean).join(', ');
+  const first = company.contact_name ? company.contact_name.split(' ')[0] : '';
+  const buyerLabel = `${company.name}${place ? ` (${place})` : ''}`;
 
   const email = [
     `Dear ${company.contact_name || 'Sir/Madam'},`,
     '',
-    `I hope this message finds you well.`,
+    `I am reaching out from Manzo Global Enterprise, a new venture by Manjit Singh supplying mobile accessories and affordable consumer electronics.`,
     '',
-    `I am reaching out on behalf of Manzo Global Enterprise, an international trading and sourcing company working with partners across India and key global markets.`,
+    `We came across ${buyerLabel} and believe our ${matchedCategory.name.toLowerCase()} range could fit your requirements:`,
     '',
-    `${opener}`,
+    catalogBlock,
     '',
-    pitchAsBuyer
-      ? `We can share our product catalogue, specifications, and best pricing for ${productLine} based on your required quantities and destination.`
-      : `Could you please share your product range, specifications, and indicative pricing for ${productLine}? We would be glad to discuss order volumes and delivery schedules.`,
-    ...(catalog ? [catalogPara || `Our current catalog does not include ${productLine} — I can still point you to trusted partners who do.`] : []),
+    `Could you reply to this email with your requirements and quantity? We will share the Order Estimate accordingly.`,
     '',
-    `Would you be available for a brief call or reply at your convenience to discuss next steps?`,
-    '',
-    `Warm regards,`,
+    'Warm regards,',
     ...signoff(),
-  ]
-    .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
-    .join('\n');
+  ].join('\n');
 
   const whatsapp = [
     `Hello ${first},`.trim(),
     '',
-    `This is Manzo Global Enterprise. We came across ${company.name} (${typeLabel}${place ? `, ${place}` : ''}) and would like to ${pitchAsBuyer ? `offer our ${productLine} for your supply needs` : `explore sourcing ${productLine} through your company`}.`,
+    `This is Manjit Singh from Manzo Global Enterprise — a new venture supplying mobile accessories and affordable consumer electronics. Our ${matchedCategory.name.toLowerCase()} range may fit ${company.name}:`,
     '',
-    `Could we discuss requirements and pricing? Thank you!`,
+    ...matchedProducts.map((p) => productQuoteLine(p)),
     '',
-    signature,
+    `Reply here or to our email with your requirement and quantity — we will share the Order Estimate.`,
+    '',
+    ...signoff(),
   ].join('\n');
 
   const linkedin = [
     `Hello ${first || `${company.name} team`},`,
     '',
-    `I'm with Manzo Global Enterprise, an international trading and sourcing company. We came across ${company.name}${place ? ` in ${place}` : ''} and are ${pitchAsBuyer ? `looking to supply ${productLine} to partners in your market` : `sourcing ${productLine} and would love to connect with your team`}.`,
+    `I run Manzo Global Enterprise, a new venture supplying mobile accessories and affordable consumer electronics. Our ${matchedCategory.name.toLowerCase()} range could be relevant for ${company.name}:`,
     '',
-    `Would you be open to connecting and discussing requirements?`,
+    ...matchedProducts.map((p) => productQuoteLine(p)),
     '',
-    signature,
+    `Reply to this message or over email with your requirement — happy to share the Order Estimate.`,
+    '',
+    ...signoff(),
   ].join('\n');
 
-  const x = pitchAsBuyer
-    ? `Hello ${company.name} — we supply ${productLine} to markets worldwide (Manzo Global Enterprise). Interested in a catalogue and quantity-based pricing? DMs open.`
-    : `Hello ${company.name} — we're sourcing ${productLine} for long-term supply (Manzo Global Enterprise). Open to sharing your range? DMs open.`;
+  const x = `Hello ${company.name} — Manzo Global Enterprise (new venture by Manjit Singh) supplies ${matchedCategory.name.toLowerCase()}: ${matchedProducts.map((p) => p.name).join(', ')}. Reply here or over email for an Order Estimate.`;
 
   const wholesale = [
     `Dear ${company.contact_name || 'Sir/Madam'},`,
     '',
-    `Manzo Global Enterprise is ${pitchAsBuyer ? `offering wholesale supply of ${productLine} to ${typeLabel.toLowerCase()}s like ${company.name}` : `inviting wholesale enquiries for ${productLine} from your range`}.`,
+    `Manzo Global Enterprise is a new venture by Manjit Singh supplying mobile accessories and affordable consumer electronics. We offer wholesale supply to ${typeLabel.toLowerCase()}s like ${company.name}:`,
     '',
-    pitchAsBuyer
-      ? `Wholesale programme: bulk order quantities, repeat-supply schedules, and delivery to ${place || 'your location'}. Final pricing depends on volume and destination — share your required quantity and we will send a quotation.`
-      : `We buy in bulk on a repeat basis and would like your wholesale terms for ${productLine}. Kindly share your MOQ, price list for volume orders, and delivery timelines.`,
-    ...(catalog ? [catalogPara || `Our current catalog does not cover ${productLine} — happy to suggest alternatives.`] : []),
+    catalogBlock,
     '',
-    `A short call or reply is all we need to start.`,
+    `Bulk / wholesale orders: MOQ ₹2,500. Reply to this email with your required quantity and we will send the Order Estimate.`,
     '',
-    `Warm regards,`,
+    'Warm regards,',
     ...signoff(),
   ].join('\n');
 
   const followup = [
     `Dear ${company.contact_name || 'Sir/Madam'},`,
     '',
-    `Following up on my earlier message about ${productLine}.`,
+    `Following up on my earlier email about our ${matchedCategory.name.toLowerCase()} range (${matchedProducts.map((p) => p.name).join(', ')}).`,
     '',
-    pitchAsBuyer
-      ? `If it would help, I can send our catalogue and a quantity-based quotation for ${company.city || company.country || 'your market'} — just let me know the volumes you typically handle.`
-      : `We remain keen on ${productLine} and would be glad to receive your product range and indicative terms whenever convenient.`,
+    `If it is useful, just reply to this email and I will send the latest Order Estimate for your quantity.`,
     '',
-    `If the timing is not right, a brief "not now" is helpful too — we will circle back later.`,
-    '',
-    `Warm regards,`,
+    'Warm regards,',
     ...signoff(),
   ].join('\n');
 
   return {
     draft: {
-      subject: `Partnership Opportunity — ${productLine.charAt(0).toUpperCase() + productLine.slice(1)}`,
+      subject: `${matchedCategory.name} supply — Manzo Global Enterprise`,
       email,
       whatsapp,
       linkedin,
@@ -184,7 +177,7 @@ export function buildPitch(company: Company, product: string, catalog?: CatalogI
       wholesale,
       followup,
     },
-    unmatchedReason,
+    unmatchedReason: null,
     draftBlocked,
   };
 }
