@@ -17,6 +17,7 @@ import ProductCatalog from '@/components/ProductCatalog';
 import EstimatesPanel from '@/components/EstimatesPanel';
 import CeoPanel from '@/components/CeoPanel';
 import CfoPanel from '@/components/CfoPanel';
+import ManagerPanel from '@/components/ManagerPanel';
 import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
 import { getAllLeads, putLead, deleteLead as vaultDeleteLead, getKV, setKV } from '@/lib/vault';
@@ -53,7 +54,7 @@ async function fetchLiveLeads(
 }
 
 export default function App() {
-  const [view, setView] = useState<'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates' | 'ceo' | 'cfo'>('discover');
+  const [view, setView] = useState<'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates' | 'ceo' | 'cfo' | 'manager'>('discover');
   const [companies, setCompanies] = useState<Company[]>([]);
   const [leads, setLeads] = useState<SavedLead[]>([]);
   const [searchCount, setSearchCount] = useState(0);
@@ -621,6 +622,8 @@ export default function App() {
         {view === 'ceo' && <CeoPanel />}
 
         {view === 'cfo' && <CfoPanel />}
+
+        {view === 'manager' && <ManagerPanel />}
 
         {view === 'outreach' && (
           <div className="flex flex-col gap-8">

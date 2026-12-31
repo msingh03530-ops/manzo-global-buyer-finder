@@ -26,3 +26,6 @@ verify_jwt = false
 
 [functions.cfo-gatekeeper]
 verify_jwt = false
+
+[functions.ai-manager]
+verify_jwt = false
