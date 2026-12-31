@@ -52,7 +52,7 @@ async function fetchLiveLeads(
 }
 
 export default function App() {
-  const [view, setView] = useState<'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates'>('discover');
+  const [view, setView] = useState<'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates' | 'ceo'>('discover');
   const [companies, setCompanies] = useState<Company[]>([]);
   const [leads, setLeads] = useState<SavedLead[]>([]);
   const [searchCount, setSearchCount] = useState(0);

@@ -1,6 +1,10 @@
 {
   "projectId": "74037199",
   "functions": {
+    "ceo-agent": {
+      "hasChanged": false,
+      "hash": "0eb5f0d2e7e4ae4140bdac1cf8cd11662bbae998ea40514d2c6ad0f423235e6e"
+    },
     "live-search": {
       "hasChanged": false,
       "hash": "191b279351b8e88a86eb47d8e6efc807d60490ed7a6102903a94390460462539"

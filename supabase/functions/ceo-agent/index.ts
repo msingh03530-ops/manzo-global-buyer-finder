@@ -14,8 +14,10 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-const DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1";
-const TIMEOUT_MS = 45000;
+const DEFAULT_BASE_URL = "https://api.stepfun.ai/v1";
+// Model per founder's spec: StepFun Step-5 Preview (env can override).
+const DEFAULT_MODEL = "step-5-preview";
+const TIMEOUT_MS = 60000;
 
 interface Brief {
   summary: string | null;
@@ -37,7 +39,7 @@ function fallbackReason(reason: string): string {
   if (reason.includes("429")) return "The CEO model is rate-limited right now. Try again shortly.";
   if (reason.includes("timeout") || reason.includes("network")) return "The CEO model request timed out or the network failed. Try again shortly.";
   if (reason.includes("no api key")) return "No CEO agent API key is configured on the server. Set CEO_API_KEY (or NVIDIA_API_KEY).";
-  if (reason.includes("no model")) return "No CEO model id is configured on the server. Set CEO_MODEL.";
+  if (reason.includes("no model")) return "No CEO model id is configured on the server. Set CEO_MODEL (defaults to step-5-preview).";
   return "The CEO agent is temporarily unavailable. Try again later.";
 }
 
@@ -162,8 +164,8 @@ Produce an executive brief:
 Return STRICT JSON only, no markdown, exact schema:
 {"summary":"string","risks":["string"],"options":[{"title":"string","trade_offs":"string"}],"hr_note":"string","cfo_note":"string","manager_note":"string"}`;
 
-    const apiKey = Deno.env.get("CEO_API_KEY") ?? Deno.env.get("NVIDIA_API_KEY") ?? "";
-    const model = (Deno.env.get("CEO_MODEL") ?? Deno.env.get("NVIDIA_MODEL") ?? "").trim();
+    const apiKey = Deno.env.get("CEO_API_KEY") ?? Deno.env.get("STEPFUN_API_KEY") ?? Deno.env.get("NVIDIA_API_KEY") ?? "";
+    const model = (Deno.env.get("CEO_MODEL") ?? DEFAULT_MODEL).trim();
     const baseUrl = (Deno.env.get("CEO_BASE_URL") ?? Deno.env.get("NVIDIA_BASE_URL") ?? DEFAULT_BASE_URL).replace(/\/$/, "");
 
     if (!apiKey) return respond({ brief: fallbackBrief("no api key"), reason: fallbackReason("no api key") });
