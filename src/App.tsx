@@ -15,6 +15,7 @@ import SettingsModal from '@/components/SettingsModal';
 import MapView from '@/components/MapView';
 import ProductCatalog from '@/components/ProductCatalog';
 import EstimatesPanel from '@/components/EstimatesPanel';
+import CeoPanel from '@/components/CeoPanel';
 import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
 import { getAllLeads, putLead, deleteLead as vaultDeleteLead, getKV, setKV } from '@/lib/vault';
@@ -615,6 +616,8 @@ export default function App() {
         {view === 'catalog' && <ProductCatalog />}
 
         {view === 'estimates' && <EstimatesPanel />}
+
+        {view === 'ceo' && <CeoPanel />}
 
         {view === 'outreach' && (
           <div className="flex flex-col gap-8">

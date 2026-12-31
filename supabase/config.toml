@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.vision-extract]
 verify_jwt = false
+
+[functions.ceo-agent]
+verify_jwt = false

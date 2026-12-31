@@ -1,8 +1,8 @@
-import { Globe2, LayoutGrid, KanbanSquare, BookmarkCheck, Send, FlaskConical, Radio, Settings, Package, FileText } from 'lucide-react';
+import { Globe2, LayoutGrid, KanbanSquare, BookmarkCheck, Send, FlaskConical, Radio, Settings, Package, FileText, Crown } from 'lucide-react';
 
 interface Props {
-  view: 'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates';
-  onViewChange: (v: 'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates') => void;
+  view: 'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates' | 'ceo';
+  onViewChange: (v: 'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates' | 'ceo') => void;
   savedCount: number;
   outreachCount: number;
   mode: 'demo' | 'live';
@@ -76,6 +76,15 @@ export default function Header({ view, onViewChange, savedCount, outreachCount, 
             >
               <FileText size={15} />
               <span className="hidden lg:inline">Estimates</span>
+            </button>
+            <button
+              onClick={() => onViewChange('ceo')}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+                view === 'ceo' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              <Crown size={15} />
+              <span className="hidden lg:inline">CEO AI</span>
             </button>
             <button
               onClick={() => onViewChange('outreach')}
