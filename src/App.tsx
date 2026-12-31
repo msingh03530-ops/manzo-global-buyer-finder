@@ -19,6 +19,8 @@ import CeoPanel from '@/components/CeoPanel';
 import CfoPanel from '@/components/CfoPanel';
 import ManagerPanel from '@/components/ManagerPanel';
 import HrPanel from '@/components/HrPanel';
+import AgentAutoRunner from '@/components/AgentAutoRunner';
+import AutoAgentsBanner from '@/components/AutoAgentsBanner';
 import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
 import { getAllLeads, putLead, deleteLead as vaultDeleteLead, getKV, setKV } from '@/lib/vault';
@@ -432,6 +434,7 @@ export default function App() {
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6">
+        <AutoAgentsBanner />
         {error && (
           <div className="flex items-center justify-between gap-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
             <span>{error}</span>
@@ -700,7 +703,10 @@ export default function App() {
             />
           </>
         )}
+
       </main>
+
+      <AgentAutoRunner />
 
       <footer className="border-t border-gray-100 mt-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-400">

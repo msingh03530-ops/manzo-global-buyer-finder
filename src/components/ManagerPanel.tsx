@@ -4,6 +4,8 @@ import {
   Gauge, Wrench, Monitor, Code2, CornerUpRight, PlayCircle,
 } from 'lucide-react';
 import { fetchManagerPlan, type ManagerPlan } from '@/lib/manager';
+import { getCachedResult } from '@/lib/agentAuto';
+import { useEffect } from 'react';
 
 const PRIORITY_STYLES: Record<string, string> = {
   HIGH: 'bg-red-100 text-red-700',
@@ -16,6 +18,10 @@ export default function ManagerPanel() {
   const [plan, setPlan] = useState<ManagerPlan | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCachedResult<ManagerPlan>('manager').then((c) => { if (c) setPlan((prev) => prev ?? c); }).catch(() => undefined);
+  }, []);
 
   const run = async () => {
     setLoading(true);

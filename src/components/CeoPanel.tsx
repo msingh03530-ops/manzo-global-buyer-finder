@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Crown, Loader2, RefreshCw, AlertTriangle, Lightbulb, Users, IndianRupee, KanbanSquare, Send } from 'lucide-react';
 import { fetchCeoBrief, type CeoBrief } from '@/lib/ceo';
+import { getCachedResult } from '@/lib/agentAuto';
 
 export default function CeoPanel() {
   const [brief, setBrief] = useState<CeoBrief | null>(null);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCachedResult<CeoBrief>('ceo').then((c) => { if (c) setBrief((prev) => prev ?? c); }).catch(() => undefined);
+  }, []);
 
   const run = async (q: string) => {
     setLoading(true);

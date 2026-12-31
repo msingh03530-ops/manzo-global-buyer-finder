@@ -4,6 +4,8 @@ import {
   UserCheck, MessageSquareText, ShieldCheck,
 } from 'lucide-react';
 import { fetchHrReview, type HrReview } from '@/lib/hr';
+import { getCachedResult } from '@/lib/agentAuto';
+import { useEffect } from 'react';
 
 export default function HrPanel() {
   const [focus, setFocus] = useState('');
@@ -13,6 +15,10 @@ export default function HrPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    getCachedResult<HrReview>('hr').then((c) => { if (c) setReview((prev) => prev ?? c); }).catch(() => undefined);
+  }, []);
 
   const run = async () => {
     setLoading(true);

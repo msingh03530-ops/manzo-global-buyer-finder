@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ShieldCheck, ShieldAlert, ShieldX, Loader2, RefreshCw, AlertTriangle, FileWarning, IndianRupee, CalendarDays, LinkIcon } from 'lucide-react';
 import { runGatekeeper, type GateResult } from '@/lib/cfo';
+import { getCachedResult } from '@/lib/agentAuto';
 
 type Verdict = 'CLEAR' | 'HOLD' | 'ESCALATE_TO_FOUNDER';
 
@@ -32,6 +33,10 @@ export default function CfoPanel() {
   const [result, setResult] = useState<GateResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCachedResult<GateResult>('cfo').then((c) => { if (c) setResult((prev) => prev ?? c); }).catch(() => undefined);
+  }, []);
 
   const run = async () => {
     const images = imageUrls.split(/[\n,]/).map((s) => s.trim()).filter((s) => s.startsWith('http'));
@@ -106,7 +111,7 @@ export default function CfoPanel() {
             {loading ? <Loader2 size={15} className="animate-spin" /> : result ? <RefreshCw size={15} /> : <ShieldCheck size={15} />}
             {loading ? 'Auditing documents…' : result ? 'Run Audit Again' : 'Run Risk Audit'}
           </button>
-          <span className="text-[11px] text-gray-400">Escalation-only — runs when you click, never automatically.</span>
+          <span className="text-[11px] text-gray-400">Escalation-only — runs when you click, or automatically every 6 hours when Auto AI Agents is ON.</span>
         </div>
       </div>
 
