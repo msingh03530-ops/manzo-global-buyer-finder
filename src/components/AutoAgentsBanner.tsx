@@ -21,14 +21,14 @@ function ago(ts: number): string {
 
 export default function AutoAgentsBanner() {
   const { settings, toggle } = useAgentAuto();
-  if (!settings) return null;
-  const on = settings.auto_run;
+  const on = settings?.auto_run ?? false;
+  const lastRun = settings?.last_run ?? {};
 
   return (
-    <div className={`flex flex-wrap items-center gap-3 border rounded-2xl px-4 py-3 ${
-      on ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-gray-200'
+    <div className={`flex flex-wrap items-center gap-3 border rounded-2xl px-4 py-3 shadow-sm ${
+      on ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'
     }`}>
-      <span className={`flex items-center justify-center w-8 h-8 rounded-xl shrink-0 ${on ? 'bg-emerald-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
+      <span className={`flex items-center justify-center w-8 h-8 rounded-xl shrink-0 ${on ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
         <Bot size={16} />
       </span>
       <div className="min-w-0 flex-1">
@@ -39,9 +39,9 @@ export default function AutoAgentsBanner() {
           {on ? (
             <>
               CEO, CFO, Manager &amp; HR review your pipeline automatically every 6 hours.
-              {Object.entries(settings.last_run).some(([, t]) => t) && (
+              {Object.entries(lastRun).some(([, t]) => t) && (
                 <> Last runs:{' '}
-                  {(Object.entries(settings.last_run) as Array<[AgentId, number]>)
+                  {(Object.entries(lastRun) as Array<[AgentId, number]>)
                     .filter(([, t]) => t)
                     .map(([a, t]) => `${LABELS[a]} ${ago(t)}`)
                     .join(' · ')}

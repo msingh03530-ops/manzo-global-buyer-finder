@@ -411,7 +411,7 @@ export default function App() {
   const modeIsUsable = true; // server-side env keys make browser keys optional
 
   return (
-    <div className="min-h-screen bg-[#fafaf7] text-gray-900">
+    <div className="min-h-screen bg-[#f4f7fb] text-slate-900">
       <Header
         view={view}
         onViewChange={setView}
@@ -424,7 +424,7 @@ export default function App() {
         onOpenSettings={() => setShowSettings(true)}
       />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-6">
+      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8 lg:pl-[16.5rem] flex flex-col gap-6">
         <AutoAgentsBanner />
         {error && (
           <div className="flex items-center justify-between gap-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
@@ -699,7 +699,7 @@ export default function App() {
 
       <AgentAutoRunner />
 
-      <footer className="border-t border-gray-100 mt-8">
+      <footer className="border-t border-slate-200 mt-8 lg:ml-60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-400">
           <span>© {new Date().getFullYear()} Manzo Global Enterprise. All rights reserved.</span>
           <span>B2B Buyer & Lead Finder Platform</span>
