@@ -14,21 +14,28 @@
 ## Visual design & UX direction
 
 - Tailwind CSS; top navigation with view buttons (app screens as separate views, e.g. "Catalog" tab).
-- Catalog UX: categories with optional matching keywords; products with name, description, optional price; inline add/edit/delete; starts empty — never seed demo items.
+- Catalog UX: categories with optional matching keywords; products with name, description, selling price, optional photo, optional internal purchase price; inline add/edit/delete; starts empty — never seed demo items.
+- Photo field supports paste-a-URL or small device upload; photos show as thumbnails in catalog and on the public product page.
+- Purchase Price field marked with a lock icon ("internal — never shown to buyers"); visible only in the user's catalog list, never on public views or email drafts.
+- Each product row has a "Copy Link" button for its public link.
+- Public product page (/p/<productId>) is clean/standalone: photo, name, description, category, selling price only.
 - Unmatched leads get an amber "Unmatched lead" banner in the pitch modal; "Re-draft from the latest catalog" link re-generates after catalog edits.
 
 ## Decisions, constraints & rationale
 
 - Canonical layout: app screens in `src/components/`, data helpers in `src/lib/`, types in `src/`, edge functions in the Supabase folder, DB setup in migrations. Aliases `@/components/...`, `@/lib/...` resolve to `src/`. Root `index.ts` is an edge function, not app entry. If files get flattened at root, restore `src/` layout.
 - After structural changes: verify production build, run type check, redeploy affected edge functions. All 14 migrations applied with RLS enabled; `vision-extract` deployed.
-- Catalog persisted in Supabase DB; categories support matching keywords for buyer-category matching. Pitch generator (`pitch.ts`) builds drafts from the live catalog; social drafts keep shorter formats with the same sign-off.
+- Catalog persisted in Supabase DB; the Add/Edit Product form saves directly to the database — no demo/local save path.
+- Every product auto-gets a unique public link `/p/<productId>`.
+- Purchase price is strictly internal (margin reference only); never render on public views.
+- Outreach email product lines use tracked redirect `/r/<leadId>/<productId>`: logs the click (lead + product) in DB, then renders the clean standalone product page.
 - No sign-in/profile exists by design — sign-off identity is fixed in code.
-- User preference: no hardcoded industry or demo data anywhere; search must be driven entirely by the user's saved catalog.
-- `live-search` rebuilt and deployed (catalog-driven): reads saved catalog from DB, scores real web results against category keywords, builds queries from filter keywords, extracts emails/phones/websites, geocodes via OpenStreetMap; search provider set in Settings (DuckDuckGo/SearXNG keyless; Serper/Tavily/Firecrawl/Apify use saved key). Also powers company signal scans. Service-role grant added for it.
-- Scope discipline: user explicitly asked to rebuild only `live-search` and not touch other missing functions yet — follow such sequencing instructions.
+- User preference: no hardcoded industry or demo data anywhere; search driven entirely by the user's saved catalog.
+- `live-search` rebuilt and deployed (catalog-driven): reads saved catalog from DB, scores real web results against category keywords, builds queries from filter keywords, extracts emails/phones/websites, geocodes via OpenStreetMap; search provider set in Settings (DuckDuckGo/SearXNG keyless; Serper/Tavily/Firecrawl/Apify use saved key). Also powers company signal scans. Service-role grant added.
+- Scope discipline: follow user's explicit sequencing (e.g. rebuild only `live-search` when told not to touch other functions).
 
 ## Open questions & assumptions
 
-- Four edge functions still missing and undeployed: `send-outreach`, `track-email`, `reply-webhook`, `ai-triage`; those features remain unavailable until the user requests rebuilds. Frontend already knows their endpoints.
+- Four edge functions still missing and undeployed: `send-outreach`, `track-email`, `reply-webhook`, `ai-triage`; those features remain unavailable until the user requests rebuilds. Frontend already knows their endpoints. Per-lead click counts from `/r/` redirects are logged in DB but not yet surfaced in the tracking stats view.
 - Cause of the original file flattening is unknown; watch for recurrence.
 - Exact design requirements beyond implemented patterns not yet stated by the user.
