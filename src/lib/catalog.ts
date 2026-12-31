@@ -51,10 +51,42 @@ export function productPageUrl(productId: string): string {
   return `${PRODUCT_PAGE_BASE}/p/${productId}`;
 }
 
-// Click-tracked redirect used in outreach emails; logs the click, then lands
-// on the clean product page.
-export function trackedProductUrl(leadId: string, productId: string): string {
-  return `${PRODUCT_PAGE_BASE}/r/${encodeURIComponent(leadId)}/${productId}`;
+// Click-tracked redirect used in outreach emails; carries the tracking
+// number, logs the click, then lands on the clean product page.
+export function trackedProductUrl(leadId: string, productId: string, trackingNo: string): string {
+  return `${PRODUCT_PAGE_BASE}/r/${encodeURIComponent(leadId)}/${productId}?trk=${encodeURIComponent(trackingNo)}`;
+}
+
+// Creates (or reuses) an email-tracking row directly and returns its id as
+// the tracking number used in /r/ links. Returns null when it cannot be
+// created — callers must block the draft rather than send an untracked link.
+export async function ensureTrackingNo(opts: {
+  leadId: string;
+  companyName: string;
+  recipient: string;
+  subject: string;
+}): Promise<string | null> {
+  const { data: existing } = await supabase
+    .from('email_tracking')
+    .select('id')
+    .eq('lead_id', opts.leadId)
+    .eq('recipient', opts.recipient)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (existing?.id) return existing.id as string;
+  const { data, error } = await supabase
+    .from('email_tracking')
+    .insert({
+      lead_id: opts.leadId,
+      company_name: opts.companyName,
+      recipient: opts.recipient,
+      subject: opts.subject,
+    })
+    .select('id')
+    .maybeSingle();
+  if (error || !data) return null;
+  return data.id as string;
 }
 
 function tokens(text: string): string[] {

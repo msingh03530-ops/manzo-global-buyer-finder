@@ -69,13 +69,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     const segments = url.pathname.split("/").filter(Boolean);
 
-    // …/product-page/r/<leadId>/<productId>
+    // …/product-page/r/<leadId>/<productId>?trk=<trackingNo>
     if (segments[segments.length - 3] === "r") {
       const leadId = decodeURIComponent(segments[segments.length - 2]).slice(0, 120);
       const productId = segments[segments.length - 1];
-      if (leadId && /^[0-9a-f-]{36}$/i.test(productId)) {
+      const trackingNo = (url.searchParams.get("trk") ?? "").slice(0, 120);
+      if (leadId && trackingNo && /^[0-9a-f-]{36}$/i.test(productId) && /^[0-9a-f-]{36}$/i.test(trackingNo)) {
         // Log the click; failure to log must not block the redirect.
         await admin.from("product_link_clicks").insert({ lead_id: leadId, product_id: productId });
+        // Mark the tracking row as clicked (best-effort).
+        await admin.from("email_tracking").update({ clicked_at: new Date().toISOString() }).eq("id", trackingNo);
       }
       const cleanUrl = new URL(`/p/${productId}`, url.origin);
       return new Response(null, { status: 302, headers: { ...corsHeaders, Location: cleanUrl.toString() } });

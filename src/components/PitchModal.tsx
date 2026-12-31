@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { X, Mail, MessageCircle, Copy, Check, Wand2, Radar, MousePointerClick, Eye, Linkedin, Twitter, Package, RefreshCw, Send, Loader2, AlertTriangle } from 'lucide-react';
 import { buildPitch, mailtoUrl, whatsappUrl, xPostUrl, linkedinShareUrl, type PitchChannel } from '@/lib/pitch';
 import { enqueueOutreach, isUnsubscribed } from '@/lib/outreach';
+import { ensureTrackingNo } from '@/lib/catalog';
 import { createTracking, fetchTrackingForLead, type TrackingInfo } from '@/lib/signals';
 import type { Company } from '@/lib/types';
 
@@ -19,7 +20,10 @@ interface Props {
 }
 
 export default function PitchModal({ company, product, leadId, catalog, onClose }: Props) {
-  const { draft, unmatchedReason } = buildPitch(company, product, catalog);
+  const [trackingNo, setTrackingNo] = useState<string | null>(null);
+  const { draft, unmatchedReason, draftBlocked } = catalog
+    ? buildPitch(company, product, { ...catalog, trackingNo })
+    : buildPitch(company, product);
   const CHANNEL_TABS: Array<{ key: PitchChannel; label: string; icon: typeof Mail }> = [
     { key: 'email', label: 'Email', icon: Mail },
     { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
@@ -39,6 +43,7 @@ export default function PitchModal({ company, product, leadId, catalog, onClose 
     followup: draft.followup,
   });
   const [unmatched, setUnmatched] = useState<string | null>(unmatchedReason);
+  const [blocked, setBlocked] = useState<string | null>(draftBlocked);
   const [copied, setCopied] = useState(false);
   const [queued, setQueued] = useState<string | null>(null);
   const [queueing, setQueueing] = useState(false);
@@ -59,28 +64,23 @@ export default function PitchModal({ company, product, leadId, catalog, onClose 
   // Create a tracking row when the modal opens for a saved lead, then wrap
   // the outgoing email with the open pixel and a click-tracked website link.
   useEffect(() => {
-    if (!leadId || !company.contact_email) return;
+    if (!catalog) return;
     let cancelled = false;
-    createTracking({
-      leadId,
-      companyName: company.name,
-      recipient: company.contact_email,
-      subject: draft.subject,
-    }).then((t) => {
-      if (cancelled || !t) return;
-      setTracked({ openUrl: t.openUrl, clickUrl: t.clickUrl });
-      setTexts((prev) => {
-        if (prev.email.includes(t.openUrl)) return prev;
-        const parts = [prev.email];
-        if (company.website) parts.push('', `Explore our range: ${t.clickUrl(company.website)}`);
-        parts.push('', t.openUrl);
-        return { ...prev, email: parts.join('\n') };
-      });
-      setTrackNote('Open & click tracking is attached to this email for this saved lead.');
-    }).catch(() => undefined);
+    if (leadId && company.contact_email) {
+      ensureTrackingNo({
+        leadId,
+        companyName: company.name,
+        recipient: company.contact_email,
+        subject: draft.subject,
+      }).then((no) => {
+        if (!cancelled) setTrackingNo(no);
+      }).catch(() => undefined);
+    } else {
+      setTrackingNo(null);
+    }
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leadId, company.contact_email]);
+  }, [leadId, company.contact_email, !!catalog]);
 
   // Load existing tracking stats for this lead (from earlier sends)
   useEffect(() => {
@@ -197,17 +197,24 @@ export default function PitchModal({ company, product, leadId, catalog, onClose 
             />
           </label>
 
-          {unmatched && (
+          {blocked && (
+            <div className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-800 text-[11px] rounded-xl px-3 py-2.5">
+              <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+              <span><strong>Draft blocked:</strong> {blocked}</span>
+            </div>
+          )}
+
+          {unmatched && !blocked && (
             <div className="flex items-start gap-2 bg-amber-50 border border-amber-300 text-amber-800 text-[11px] rounded-xl px-3 py-2.5">
               <AlertTriangle size={13} className="shrink-0 mt-0.5" />
               <span><strong>Unmatched lead:</strong> {unmatched}</span>
             </div>
           )}
 
-          {(tab === 'email' || tab === 'wholesale' || tab === 'followup') && catalog && (
+          {(tab === 'email' || tab === 'wholesale' || tab === 'followup') && catalog && !blocked && (
             <button
               onClick={() => {
-                const { draft: redraft, unmatchedReason: reason } = buildPitch(company, product, catalog);
+                const { draft: redraft, unmatchedReason: reason, draftBlocked: blockedReason } = buildPitch(company, product, { ...catalog, trackingNo });
                 setSubject(redraft.subject);
                 setTexts({
                   email: redraft.email,
@@ -218,6 +225,7 @@ export default function PitchModal({ company, product, leadId, catalog, onClose 
                   followup: redraft.followup,
                 });
                 setUnmatched(reason);
+                setBlocked(blockedReason);
               }}
               className="flex items-center gap-1.5 text-[11px] font-semibold text-yellow-700 hover:text-gray-900 transition-colors self-start"
             >
@@ -269,7 +277,7 @@ export default function PitchModal({ company, product, leadId, catalog, onClose 
           <div className="flex items-center gap-2">
             <button
               onClick={() => void sendForApproval()}
-              disabled={queueing}
+              disabled={queueing || !!blocked || !!unmatched}
               className="flex items-center justify-center gap-1.5 text-xs font-semibold px-4 py-2.5 rounded-xl border border-gray-300 text-gray-700 bg-white hover:border-yellow-400 hover:text-gray-900 transition-colors disabled:opacity-50 shrink-0"
             >
               {queueing ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}

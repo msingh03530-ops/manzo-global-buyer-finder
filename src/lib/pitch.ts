@@ -1,4 +1,4 @@
-import { matchCatalog, productPageUrl, trackedProductUrl, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
+import { matchCatalog, trackedProductUrl, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
 import type { Company } from '@/lib/types';
 
 export type PitchChannel = 'email' | 'whatsapp' | 'linkedin' | 'x' | 'wholesale' | 'followup';
@@ -6,14 +6,19 @@ export type PitchChannel = 'email' | 'whatsapp' | 'linkedin' | 'x' | 'wholesale'
 export interface CatalogInput {
   categories: CatalogCategory[];
   products: CatalogProduct[];
-  // When set, email drafts embed click-tracked product links (/r/<leadId>/<productId>)
+  // Tracked-link context: emails only go out with real /r/<leadId>/<productId>?trk=<trackingNo>
+  // links. When either part is missing, drafts are blocked (draftBlocked)
+  // rather than sent with a generic message or a fake link.
   leadId?: string | null;
+  trackingNo?: string | null;
 }
 
 export interface PitchResult {
   draft: PitchDraft;
   // null when the catalog has a fitting category for this buyer
   unmatchedReason: string | null;
+  // set when tracked links cannot be built (missing lead/tracking no.)
+  draftBlocked: string | null;
 }
 
 export interface PitchDraft {
@@ -41,6 +46,17 @@ export function buildPitch(company: Company, product: string, catalog?: CatalogI
   const productLine = query || `${company.industry.toLowerCase()} products`;
   const pitchAsBuyer = company.buyer_type !== 'supplier';
 
+  // Missing buyer details or a valid tracked link must block the draft —
+  // never fall back to a generic email or a fabricated link.
+  let draftBlocked: string | null = null;
+  if (catalog) {
+    if (!catalog.leadId || !catalog.trackingNo) {
+      draftBlocked = 'Save this lead and create its tracking number first — emails only go out with tracked product links.';
+    } else if (!company.contact_email) {
+      draftBlocked = 'No buyer email on file for this lead — add a contact email before drafting.';
+    }
+  }
+
   const typeLabel = company.business_type
     ? company.business_type.charAt(0).toUpperCase() + company.business_type.slice(1)
     : 'trading company';
@@ -65,10 +81,13 @@ export function buildPitch(company: Company, product: string, catalog?: CatalogI
     ? [
         `From our ${match.category.name} range, we currently offer:`,
         ...match.products.map((p) => {
-          const link = catalog?.leadId ? trackedProductUrl(catalog.leadId, p.id) : productPageUrl(p.id);
-          return `• ${p.name}${p.description ? ` — ${p.description}` : ''}\n  ${link}`;
-        }),
-      ].join('\n')
+          const link = catalog?.leadId && catalog?.trackingNo
+            ? trackedProductUrl(catalog.leadId, p.id, catalog.trackingNo)
+            : '';
+          // Without a tracked link no product line is emitted at all.
+          return link ? `• ${p.name}${p.description ? ` — ${p.description}` : ''}\n  ${link}` : '';
+        }).filter(Boolean),
+      ].filter((line) => line.startsWith('From our') || !line.startsWith('•')).join('\n')
     : '';
   const catalogPara = catalogBlock
     ? `${catalogBlock}\n\nFull specifications and quantity-based pricing are available on request.`
@@ -166,6 +185,7 @@ export function buildPitch(company: Company, product: string, catalog?: CatalogI
       followup,
     },
     unmatchedReason,
+    draftBlocked,
   };
 }
 
