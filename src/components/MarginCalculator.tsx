@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Calculator, TrendingUp, TrendingDown, ArrowRightLeft } from 'lucide-react';
-import { computeMargin, formatPrice } from '@/lib/pricing';
+import { computeMargin, formatPrice, hasKnownRate } from '@/lib/pricing';
 
 interface Props {
   price: number | null;
@@ -70,13 +70,14 @@ export default function MarginCalculator({ price, currency }: Props) {
         <ArrowRightLeft size={11} className="shrink-0" />
         <span>
           Market: {price != null ? formatPrice(price, currency) : 'Price not listed publicly'}
+          {price != null && !hasKnownRate(currency) && ' (FX rate unknown — margin comparisons are on HOLD)'}
           {marketMargin?.marginPct != null && (
             <> · market margin <span className="font-semibold text-gray-700">{marketMargin.marginPct.toFixed(1)}%</span></>
           )}
         </span>
       </div>
 
-      {mine.profit != null && mine.marginPct != null && (
+      {mine.profit != null && mine.marginPct != null && hasKnownRate(currency) && (
         <div className={`mt-1.5 flex items-center gap-2 text-xs font-semibold ${mine.profit >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
           {mine.profit >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
           <span>

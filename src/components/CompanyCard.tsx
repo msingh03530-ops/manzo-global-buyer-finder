@@ -2,7 +2,7 @@ import { MapPin, ShieldCheck, UserPlus, Trash2, Sparkles, Wand2 } from 'lucide-r
 import ContactButtons from '@/components/ContactButtons';
 import PriceTag from '@/components/PriceTag';
 import MarginCalculator from '@/components/MarginCalculator';
-import { currencyForCountry, demoPriceFor } from '@/lib/pricing';
+import { resolveCompanyCurrency, demoPriceFor } from '@/lib/pricing';
 import type { Company } from '@/lib/types';
 
 const ROLE_BADGE_STYLES: Record<string, string> = {
@@ -44,7 +44,7 @@ function scoreColor(score: number) {
 }
 
 export default function CompanyCard({ company, product, savedLeadId, onSave, onRemove, onOpen, onPitch }: Props) {
-  const currency = company.currency || currencyForCountry(company.country);
+  const { currency, converted } = resolveCompanyCurrency(company.country, company.currency);
   const price = company.selling_price ?? (company.verified ? demoPriceFor(company.id, product, currency) : null);
 
   return (
@@ -86,7 +86,7 @@ export default function CompanyCard({ company, product, savedLeadId, onSave, onR
         </span>
       </div>
 
-      <PriceTag price={price} currency={currency} sourceUrl={company.source_link || company.website} />
+      <PriceTag price={price} currency={currency} converted={converted} sourceUrl={company.source_link || company.website} />
 
       <MarginCalculator price={price} currency={currency} />
 

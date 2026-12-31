@@ -8,7 +8,7 @@ import ContactPanel from '@/components/ContactPanel';
 import TriagePanel from '@/components/TriagePanel';
 import VisionPanel from '@/components/VisionPanel';
 import { businessTypeLabel } from '@/components/CompanyCard';
-import { currencyForCountry, demoPriceFor } from '@/lib/pricing';
+import { resolveCompanyCurrency, demoPriceFor } from '@/lib/pricing';
 import type { Company } from '@/lib/types';
 
 interface Props {
@@ -23,7 +23,7 @@ interface Props {
 }
 
 export default function CompanyDetail({ company, product, leadId, savedLeadId, onSave, onRemove, onPitch, onClose }: Props) {
-  const currency = company.currency || currencyForCountry(company.country);
+  const { currency, converted } = resolveCompanyCurrency(company.country, company.currency);
   const price = company.selling_price ?? (company.verified ? demoPriceFor(company.id, product, currency) : null);
   const facts = [
     { label: 'Industry', value: company.industry },
@@ -83,7 +83,7 @@ export default function CompanyDetail({ company, product, leadId, savedLeadId, o
 
           <p className="text-sm text-gray-600 leading-relaxed">{company.description}</p>
 
-          <PriceTag price={price} currency={currency} sourceUrl={company.source_link || company.website} />
+          <PriceTag price={price} currency={currency} converted={converted} sourceUrl={company.source_link || company.website} />
 
           <MarginCalculator price={price} currency={currency} />
 

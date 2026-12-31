@@ -1,7 +1,7 @@
 import { Copy, Check, MessageCircle, Globe, Instagram, Linkedin, Phone, UserPlus, Trash2, ShieldCheck, Wand2 } from 'lucide-react';
 import { useState } from 'react';
 import { businessTypeLabel } from '@/components/CompanyCard';
-import { currencyForCountry, formatPrice, demoPriceFor } from '@/lib/pricing';
+import { resolveCompanyCurrency, formatPrice, demoPriceFor } from '@/lib/pricing';
 import type { Company } from '@/lib/types';
 
 interface Props {
@@ -47,7 +47,7 @@ function CopyEmailCell({ company }: { company: Company }) {
 }
 
 function PriceCell({ company, product }: { company: Company; product: string }) {
-  const currency = company.currency || currencyForCountry(company.country);
+  const { currency } = resolveCompanyCurrency(company.country, company.currency);
   const price = company.selling_price ?? (company.verified ? demoPriceFor(company.id, product, currency) : null);
   return (
     <div>

@@ -147,7 +147,7 @@ export default function CfoPanel() {
                 {result.amounts_found.map((a, i) => (
                   <span key={i} className="inline-flex items-center gap-1.5 text-xs bg-gray-50 border border-gray-200 rounded-full px-3 py-1.5 text-gray-700">
                     <span className="font-semibold">{a.label}</span>
-                    {a.amount && <span className="font-mono">{a.currency ?? '₹'} {a.amount}</span>}
+                    {a.amount && <span className="font-mono">{a.currency ? `${a.currency} ` : ''}{a.amount}</span>}
                   </span>
                 ))}
               </div>

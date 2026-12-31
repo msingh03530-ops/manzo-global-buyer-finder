@@ -160,7 +160,7 @@ ${JSON.stringify(catalog).slice(0, 20000)}
 
 Audit steps, in order:
 1. Read every image (supplier invoice, tax/GST bill, payment screenshot, packing slip, catalog/product screenshot, chart) and the text. Extract amounts, totals, dates, vendor names, GST/tax lines, quantities, MOQ and terms exactly as printed — never guess illegible values.
-2. Compare against the catalog facts: prices (single/wholesale), MOQ, currency. Flag mismatches, hidden charges (fees not itemized), unit/currency mix-ups, date anomalies, and any total that does not equal line items + tax.
+2. Compare against the catalog facts: prices (single/wholesale), MOQ, currency. Flag mismatches, hidden charges (fees not itemized), unit/currency mix-ups, date anomalies, and any total that does not equal line items + tax. CURRENCY RULE: if the document's currency differs from the catalog currency, or no FX rate is available, you MUST NOT silently convert or guess margins — flag it as a currency mismatch and the verdict must be at least HOLD.
 3. Compute a margin/constraint view: selling price vs quoted cost, plus visible shipping/duties/buffers/refund risk if shown. If costs are missing, say so.
 4. Decide the gate verdict:
    - CLEAR — amounts match, terms sane, margin positive or acceptable.

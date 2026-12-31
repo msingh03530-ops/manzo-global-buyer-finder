@@ -32,6 +32,12 @@ const USD_RATES: Record<string, number> = {
   EGP: 48.5, MAD: 9.9, GHS: 15.5, TZS: 2700,
 };
 
+// A comparison/conversion is only honest when we actually hold an FX rate
+// for the currency — never silently fall back to 1:1.
+export function hasKnownRate(currency: string): boolean {
+  return currency.trim().toUpperCase() in USD_RATES;
+}
+
 function convertFromUsd(usdAmount: number, currency: string): number {
   return usdAmount * (USD_RATES[currency] ?? 1);
 }
@@ -50,6 +56,7 @@ function usdBasePrice(companyId: string, product: string): number | null {
 }
 
 export function demoPriceFor(companyId: string, product: string, currency: string): number | null {
+  if (!hasKnownRate(currency)) return null; // no FX rate -> no invented price
   const usd = usdBasePrice(companyId, product);
   if (usd == null) return null;
   return Math.round(convertFromUsd(usd, currency) / 10) * 10;
@@ -77,4 +84,14 @@ export function computeMargin(price: number | null, cost: number | null): Margin
   if (price == null || cost == null || cost <= 0) return { profit: null, marginPct: null };
   const profit = price - cost;
   return { profit, marginPct: (profit / price) * 100 };
+}
+
+// Resolves the currency a lead card should display. A stored currency that
+// differs from the country's own is treated as an explicit conversion and
+// flagged, so the same country never shows mixed currencies by accident.
+export function resolveCompanyCurrency(country: string, stored?: string | null): { currency: string; converted: boolean } {
+  const expected = currencyForCountry(country);
+  const c = (stored ?? '').trim().toUpperCase();
+  if (!c) return { currency: expected, converted: false };
+  return { currency: c, converted: c !== expected };
 }
