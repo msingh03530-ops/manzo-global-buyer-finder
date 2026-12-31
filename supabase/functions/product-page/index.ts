@@ -24,6 +24,11 @@ const ESTIMATE_LABEL = "Order Estimate";
 
 const BRAND_NAME = "Manzo Global Enterprise";
 const BRAND_TAGLINE = "Mobile Accessories & Affordable Consumer Electronics";
+// Fixed English audience header, per the email-link buyer view design.
+const AUDIENCE_LINES = [
+  "Single Buyer (Normal Customer)",
+  "Seller / Reseller — Low-Price Electronics Accessories",
+];
 
 function esc(s: string): string {
   return s
@@ -49,6 +54,8 @@ function page(title: string, body: string): string {
   .brand .logo { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:14px; background:#111827; color:#fbbf24; font-weight:800; font-size:20px; margin-bottom:10px; }
   .brand h2 { margin:0; font-size:17px; letter-spacing:.02em; }
   .brand p { margin:3px 0 0; font-size:11.5px; color:#6b7280; letter-spacing:.04em; }
+  .aud { margin:14px 16px 0; display:flex; flex-direction:column; gap:6px; }
+  .aud span { display:block; text-align:center; font-size:12px; font-weight:600; color:#374151; background:#fff7ed; border:1px solid #fde68a; border-radius:999px; padding:6px 12px; line-height:1.4; }
   .card { background:#fff; border:1px solid #e5e7eb; border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.06); }
   .card img { width:100%; display:block; object-fit:cover; max-height:340px; }
   .pad { padding:24px; }
@@ -74,6 +81,9 @@ function page(title: string, body: string): string {
     <span class="logo">M</span>
     <h2>${esc(BRAND_NAME)}</h2>
     <p>${esc(BRAND_TAGLINE)}</p>
+  </div>
+  <div class="aud">
+    ${AUDIENCE_LINES.map((line) => `<span>${esc(line)}</span>`).join("")}
   </div>
   <div class="card">${body}</div>
 </div>
