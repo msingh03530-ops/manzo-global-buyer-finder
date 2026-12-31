@@ -40,7 +40,7 @@ function rupees(n: number): string {
   return `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
-function page(title: string, body: string, pricingData = ""): string {
+function page(title: string, body: string, pricingData = "", productId = ""): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -85,6 +85,21 @@ ${pricingData ? `<script type="application/json" id="pricing">${pricingData}</sc
   .notice.on { display:block; }
   .foot { margin-top:24px; text-align:center; font-size:12px; color:#9ca3af; line-height:1.7; }
   .foot .name { color:#374151; font-weight:700; }
+  .orderform { display:flex; flex-direction:column; gap:10px; margin-top:18px; border-top:1px dashed #e5e7eb; padding-top:18px; }
+  .orderform .label { margin:0; }
+  .orderform input { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:14px; background:#fafaf9; }
+  .orderform input:focus { outline:none; border-color:#f59e0b; }
+  .orderform .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .submitbtn { margin-top:6px; padding:13px 16px; border:none; border-radius:12px; background:#111827; color:#fbbf24; font-size:15px; font-weight:700; cursor:pointer; }
+  .submitbtn:hover { background:#1f2937; }
+  .success { text-align:center; padding:8px 0 4px; }
+  .success .ref { font-size:15px; font-weight:800; color:#111827; margin:6px 0 2px; }
+  .btnrow { display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+  .btn { display:block; text-align:center; padding:12px 16px; border-radius:12px; font-size:14px; font-weight:700; text-decoration:none; cursor:pointer; border:none; }
+  .btn.primary { background:#fbbf24; color:#111827; }
+  .btn.primary:hover { background:#fcd34d; }
+  .btn.ghost { background:#fff; color:#374151; border:1px solid #e5e7eb; }
+  .btn.ghost:hover { border-color:#f59e0b; }
 </style>
 </head>
 <body>
@@ -115,6 +130,12 @@ ${pricingData ? `<script type="application/json" id="pricing">${pricingData}</sc
     return isNaN(q) || q < 1 ? 0 : q;
   }
   function fmt(n) { return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+  function syncOrderFields(isBulk, q) {
+    var t = document.getElementById('orderTier');
+    var v = document.getElementById('orderQty');
+    if (t) t.value = isBulk ? 'bulk' : 'single';
+    if (v) v.value = String(q > 0 ? q : 1);
+  }
 
   window.updateEstimate = function () {
     var isBulk = tier() === 'bulk';
@@ -124,6 +145,7 @@ ${pricingData ? `<script type="application/json" id="pricing">${pricingData}</sc
     var totalEl = document.getElementById('total');
     document.getElementById('tier-single').classList.toggle('sel', !isBulk);
     document.getElementById('tier-bulk').classList.toggle('sel', isBulk);
+    syncOrderFields(isBulk, q);
 
     var unit = isBulk ? d.wholesale : d.retail;
     var min = isBulk ? (d.wholesaleMoq || 1) : d.retailMoq;
@@ -139,6 +161,7 @@ ${pricingData ? `<script type="application/json" id="pricing">${pricingData}</sc
     if (q < min || unit == null) {
       unitEl.textContent = unit == null ? 'On request' : fmt(unit);
       totalEl.textContent = 'Set quantity \u2265 ' + min;
+      syncOrderFields(isBulk, q < min ? min : q);
       return;
     }
     unitEl.textContent = fmt(unit) + ' / pc';
@@ -147,6 +170,52 @@ ${pricingData ? `<script type="application/json" id="pricing">${pricingData}</sc
 
   document.getElementById('qty').addEventListener('input', updateEstimate);
   updateEstimate();
+
+  var pid = ${JSON.stringify(productId)};
+  window.submitOrder = function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    var btn = f.querySelector('.submitbtn');
+    btn.disabled = true; btn.textContent = 'Submitting…';
+    var body = {
+      product_id: pid,
+      buyer_name: f.buyer_name.value.trim(),
+      contact_person: f.contact_person.value.trim(),
+      phone: f.phone.value.trim(),
+      email: f.email.value.trim(),
+      address1: f.address1.value.trim(),
+      address2: f.address2.value.trim(),
+      city: f.city.value.trim(),
+      state: f.state.value.trim(),
+      postal_code: f.postal_code.value.trim(),
+      gstin: f.gstin.value.trim(),
+      tier: document.getElementById('orderTier').value,
+      quantity: parseInt(document.getElementById('orderQty').value, 10) || 1,
+    };
+    fetch('./o', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.body.id) throw new Error(res.body.error || 'Submit failed');
+        document.getElementById('orderform').style.display = 'none';
+        var s = document.getElementById('order-success');
+        s.style.display = 'block';
+        document.getElementById('order-ref').textContent = res.body.reference;
+        document.getElementById('pdf-link').href = './pdf?ref=' + encodeURIComponent(res.body.id);
+        window.__estimateSummary = res.body.summary || '';
+        var cp = document.getElementById('copy-summary');
+        cp.onclick = function () {
+          (navigator.clipboard ? navigator.clipboard.writeText(window.__estimateSummary) : Promise.reject())
+            .catch(function () {});
+          cp.textContent = 'Copied!';
+          setTimeout(function () { cp.textContent = 'Copy Estimate Summary'; }, 2000);
+        };
+      })
+      .catch(function (e) {
+        btn.disabled = false; btn.textContent = 'Submit Order Estimate';
+        alert(e && e.message ? e.message : 'Could not submit. Please try again.');
+      });
+    return false;
+  };
 })();
 </script>
 </body>
@@ -162,6 +231,142 @@ function notFound(): Response {
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
+
+  const url = new URL(req.url);
+  const segments = url.pathname.split("/").filter(Boolean);
+  const last = segments[segments.length - 1] ?? "";
+
+  // …/product-page/o — buyer submits the order estimate form
+  if (req.method === "POST" && last === "o") {
+    try {
+      const admin = createClient(
+        Deno.env.get("SUPABASE_URL") ?? "",
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      );
+      const input = await req.json().catch(() => ({})) as Record<string, unknown>;
+      const productId = String(input.product_id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(productId)) {
+        return new Response(JSON.stringify({ error: "Invalid product" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const str = (k: string, max: number): string => String(input[k] ?? "").trim().slice(0, max);
+      const buyerName = str("buyer_name", 200);
+      const phone = str("phone", 40);
+      const email = str("email", 200);
+      const address1 = str("address1", 300);
+      const city = str("city", 120);
+      const state = str("state", 120);
+      const postal = str("postal_code", 20);
+      if (!buyerName || !phone || !email || !address1 || !city || !state || !postal) {
+        return new Response(JSON.stringify({ error: "Please fill all required fields" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: prod } = await admin.from("products").select("name, price, wholesale_price, retail_moq").eq("id", productId).maybeSingle();
+      if (!prod) return new Response(JSON.stringify({ error: "Product not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const tier = input.tier === "bulk" ? "bulk" : "single";
+      const quantity = Math.max(1, Math.floor(Number(input.quantity) || 1));
+      const unitPrice = tier === "bulk" ? (prod.wholesale_price as number | null) : (prod.price as number | null);
+      const lineTotal = unitPrice != null ? unitPrice * quantity : null;
+      const reference = `MGE-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const { data: created, error: insErr } = await admin
+        .from("order_estimates")
+        .insert({
+          product_id: productId,
+          buyer_name: buyerName,
+          contact_person: str("contact_person", 200),
+          phone, email,
+          address1, city, state, postal_code: postal,
+          address2: str("address2", 300),
+          gstin: str("gstin", 40),
+          tier, quantity, unit_price: unitPrice, line_total: lineTotal,
+          reference,
+        })
+        .select("id, reference")
+        .maybeSingle();
+      if (insErr || !created) {
+        return new Response(JSON.stringify({ error: "Could not save the order estimate" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const summary = [
+        `Order Estimate ${created.reference} — ${BRAND_NAME}`,
+        `Product: ${prod.name}`,
+        `Tier: ${tier === "bulk" ? "Bulk / Reseller" : "Single Buyer"} × ${quantity}`,
+        lineTotal != null ? `Estimate total: ₹${lineTotal.toLocaleString("en-IN")}` : "Estimate total: on request",
+        `Buyer: ${buyerName} (${phone}, ${email})`,
+        `Address: ${address1}${str("address2", 300) ? `, ${str("address2", 300)}` : ""}, ${city}, ${state} ${postal}`,
+      ].join("\n");
+      return new Response(
+        JSON.stringify({ id: created.id, reference: created.reference, summary }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    } catch {
+      return new Response(JSON.stringify({ error: "Could not submit" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+  }
+
+  // …/product-page/pdf?ref=<id> — clean printable estimate PDF
+  if (req.method === "GET" && last === "pdf") {
+    try {
+      const admin = createClient(
+        Deno.env.get("SUPABASE_URL") ?? "",
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      );
+      const ref = (url.searchParams.get("ref") ?? "").slice(0, 60);
+      if (!/^[0-9a-f-]{36}$/i.test(ref)) return new Response("Not found", { status: 404 });
+      const { data: est } = await admin
+        .from("order_estimates")
+        .select("*, products(name, sku)")
+        .eq("id", ref)
+        .maybeSingle();
+      if (!est) return new Response("Not found", { status: 404 });
+      const row = est as Record<string, unknown> & { products: { name: string; sku: string } | { name: string; sku: string }[] | null };
+      const prodRaw = row.products;
+      const prod = Array.isArray(prodRaw) ? prodRaw[0] : prodRaw;
+      const money = (n: number): string => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+      const lineTotal = row.line_total != null ? money(Number(row.line_total)) : "On request";
+      const print = `<!doctype html><html><head><meta charset="utf-8"/><title>${esc(ESTIMATE_LABEL)} ${esc(String(row.reference))}</title>
+<style>
+  body { font-family: ui-sans-serif, system-ui, Arial, sans-serif; color:#111827; margin:32px; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  .sub { color:#6b7280; font-size:12px; margin:0 0 20px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:#92400e; margin:18px 0 6px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { text-align:left; padding:6px 4px; border-bottom:1px solid #e5e7eb; }
+  th { font-size:11px; text-transform:uppercase; color:#6b7280; }
+  .total td { font-weight:800; border-top:2px solid #111827; }
+  .pay { font-size:12px; color:#4b5563; line-height:1.7; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 14px; margin-top:18px; }
+  .sig { margin-top:28px; font-size:12px; color:#374151; line-height:1.6; }
+  @media print { .hint { display:none; } }
+</style></head><body>
+  <h1>${esc(ESTIMATE_LABEL)}</h1>
+  <p class="sub">${esc(BRAND_NAME)} · Reference ${esc(String(row.reference))} · ${new Date(String(row.created_at)).toLocaleDateString("en-IN")}</p>
+  <h2>Buyer details</h2>
+  <table>
+    <tr><td>${esc(String(row.buyer_name))}</td><td>${esc(String(row.contact_person || ""))}</td></tr>
+    <tr><td>${esc(String(row.phone))}</td><td>${esc(String(row.email))}</td></tr>
+    <tr><td colspan="2">${esc([row.address1, row.address2, row.city, row.state, row.postal_code].filter(Boolean).join(", "))}</td></tr>
+    ${row.gstin ? `<tr><td colspan="2">GSTIN: ${esc(String(row.gstin))}</td></tr>` : ""}
+  </table>
+  <h2>Items</h2>
+  <table>
+    <tr><th>Item</th><th>Tier</th><th>Qty</th><th>Unit (₹)</th><th>Line total (₹)</th></tr>
+    <tr>
+      <td>${esc(prod ? `${prod.name}${prod.sku ? ` [${prod.sku}]` : ""}` : "Product")}</td>
+      <td>${row.tier === "bulk" ? "Bulk / Reseller" : "Single Buyer"}</td>
+      <td>${row.quantity}</td>
+      <td>${row.unit_price != null ? money(Number(row.unit_price)) : "—"}</td>
+      <td>${lineTotal}</td>
+    </tr>
+    <tr class="total"><td colspan="4">Estimate total</td><td>${lineTotal}</td></tr>
+  </table>
+  <div class="pay"><strong>Payment (manual):</strong> After you confirm, we share payment details on WhatsApp or email. No online payment is taken on this page. To proceed, reply to the email you received or message us with reference <strong>${esc(String(row.reference))}</strong>.</div>
+  <div class="sig">Manjit Singh<br/>${esc(BRAND_NAME)}<br/>YouTube Creator | Manjit Blogger</div>
+  <p class="hint" style="font-size:11px;color:#9ca3af;">Use your browser's Print → Save as PDF to download this estimate.</p>
+  <script>window.onload = function () { setTimeout(function () { window.print(); }, 300); };</script>
+</body></html>`;
+      return new Response(print, { headers: { ...corsHeaders, "Content-Type": "text/html; charset=utf-8" } });
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+  }
+
   if (req.method !== "GET") {
     return new Response(JSON.stringify({ error: "Use GET" }), { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
@@ -173,7 +378,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
 
     const url = new URL(req.url);
-    const segments = url.pathname.split("/").filter(Boolean);
+    const segments = segments2;
 
     // …/product-page/r/<leadId>/<productId>?trk=<trackingNo>
     if (segments[segments.length - 3] === "r") {
@@ -270,6 +475,41 @@ Deno.serve(async (req: Request): Promise<Response> => {
         }).replace(/</g, "\\u003c")
       : "";
 
+    const orderForm = (hasSingle || hasBulk)
+      ? `<form class="orderform" id="orderform" onsubmit="return submitOrder(event)">
+          <p class="label">${esc(ESTIMATE_LABEL)} — delivery details</p>
+          <input name="buyer_name" required placeholder="Full Name / Company Name *" />
+          <input name="contact_person" placeholder="Contact Person" />
+          <div class="grid2">
+            <input name="phone" required placeholder="Phone Number *" />
+            <input name="email" type="email" required placeholder="Email Address *" />
+          </div>
+          <input name="address1" required placeholder="Address Line 1 (House / Street) *" />
+          <input name="address2" placeholder="Address Line 2 (Area / Landmark)" />
+          <div class="grid2">
+            <input name="city" required placeholder="City *" />
+            <input name="state" required placeholder="State / Province *" />
+          </div>
+          <div class="grid2">
+            <input name="postal_code" required placeholder="Postal / PIN *" />
+            <input name="gstin" placeholder="GSTIN / Tax ID (Optional)" />
+          </div>
+          <input type="hidden" name="tier" id="orderTier" value="single" />
+          <input type="hidden" name="quantity" id="orderQty" value="${retailMoq}" />
+          <button type="submit" class="submitbtn">Submit Order Estimate</button>
+          <p class="muted" style="margin-top:0;">No online payment — we confirm manually on WhatsApp or email after you submit.</p>
+        </form>
+        <div id="order-success" style="display:none;" class="success">
+          <p class="label">${esc(ESTIMATE_LABEL)} submitted</p>
+          <p class="ref" id="order-ref"></p>
+          <p class="muted">Save this reference. Download the PDF below and share it on WhatsApp or email to confirm your order.</p>
+          <div class="btnrow">
+            <a class="btn primary" id="pdf-link" download>Download Order Estimate PDF</a>
+            <button class="btn ghost" id="copy-summary">Copy Estimate Summary</button>
+          </div>
+        </div>`
+      : "";
+
     const html = page(
       row.name,
       `${photo}<div class="pad">
@@ -280,10 +520,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
           <p class="label">${esc(ESTIMATE_LABEL)}</p>
           ${estimateHtml}
           <p class="muted">To confirm this ${esc(ESTIMATE_LABEL.toLowerCase())}, reply to the email you received — we will share the final amount for your quantity.</p>
+          ${orderForm}
         </div>
         <div class="foot"><span class="name">Manjit Singh</span><br/>${esc(BRAND_NAME)}<br/>YouTube Creator | Manjit Blogger</div>
       </div>`,
       pricingData,
+      productId,
     );
 
     return new Response(html, { headers: { ...corsHeaders, "Content-Type": "text/html; charset=utf-8" } });

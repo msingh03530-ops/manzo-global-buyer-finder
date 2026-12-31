@@ -14,6 +14,7 @@ import SavedBuyers from '@/components/SavedBuyers';
 import SettingsModal from '@/components/SettingsModal';
 import MapView from '@/components/MapView';
 import ProductCatalog from '@/components/ProductCatalog';
+import EstimatesPanel from '@/components/EstimatesPanel';
 import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
 import { getAllLeads, putLead, deleteLead as vaultDeleteLead, getKV, setKV } from '@/lib/vault';
@@ -50,7 +51,7 @@ async function fetchLiveLeads(
 }
 
 export default function App() {
-  const [view, setView] = useState<'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog'>('discover');
+  const [view, setView] = useState<'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates'>('discover');
   const [companies, setCompanies] = useState<Company[]>([]);
   const [leads, setLeads] = useState<SavedLead[]>([]);
   const [searchCount, setSearchCount] = useState(0);
@@ -612,6 +613,8 @@ export default function App() {
         )}
 
         {view === 'catalog' && <ProductCatalog />}
+
+        {view === 'estimates' && <EstimatesPanel />}
 
         {view === 'outreach' && (
           <div className="flex flex-col gap-8">
