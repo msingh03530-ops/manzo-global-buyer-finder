@@ -11,7 +11,22 @@ import {
 
 type Draft =
   | { kind: 'category'; id: string | null; name: string; keywords: string }
-  | { kind: 'product'; id: string | null; category_id: string; name: string; description: string; price: string; purchase_price: string; photo_url: string }
+  | {
+      kind: 'product';
+      id: string | null;
+      category_id: string;
+      name: string;
+      sku: string;
+      description: string;
+      price: string;
+      mrp: string;
+      wholesale_price: string;
+      stock_quantity: string;
+      moq: string;
+      status: 'published' | 'draft';
+      photo_url: string;
+      purchase_price: string;
+    }
   | null;
 
 export default function ProductCatalog() {
@@ -43,17 +58,38 @@ export default function ProductCatalog() {
   const openEditCategory = (c: CatalogCategory) =>
     setDraft({ kind: 'category', id: c.id, name: c.name, keywords: c.keywords });
   const openNewProduct = (category_id: string) =>
-    setDraft({ kind: 'product', id: null, category_id, name: '', description: '', price: '', purchase_price: '', photo_url: '' });
+    setDraft({
+      kind: 'product',
+      id: null,
+      category_id,
+      name: '',
+      sku: '',
+      description: '',
+      price: '',
+      mrp: '',
+      wholesale_price: '',
+      stock_quantity: '',
+      moq: '',
+      status: 'published',
+      photo_url: '',
+      purchase_price: '',
+    });
   const openEditProduct = (p: CatalogProduct) =>
     setDraft({
       kind: 'product',
       id: p.id,
       category_id: p.category_id,
       name: p.name,
+      sku: p.sku ?? '',
       description: p.description,
       price: p.price == null ? '' : String(p.price),
-      purchase_price: p.purchase_price == null ? '' : String(p.purchase_price),
+      mrp: p.mrp == null ? '' : String(p.mrp),
+      wholesale_price: p.wholesale_price == null ? '' : String(p.wholesale_price),
+      stock_quantity: String(p.stock_quantity ?? 0),
+      moq: String(p.moq ?? 1),
+      status: p.status === 'draft' ? 'draft' : 'published',
       photo_url: p.photo_url ?? '',
+      purchase_price: p.purchase_price == null ? '' : String(p.purchase_price),
     });
 
   const saveDraft = async () => {
@@ -77,25 +113,51 @@ export default function ProductCatalog() {
       } else {
         const name = draft.name.trim();
         if (!name) { setError('Give the product a name.'); return; }
-        const priceRaw = draft.price.trim();
-        const price = priceRaw ? Number(priceRaw) : null;
-        if (priceRaw && (price == null || !Number.isFinite(price) || price < 0)) {
-          setError('Selling price must be a positive number (or left empty).');
-          return;
-        }
-        const ppRaw = draft.purchase_price.trim();
-        const purchasePrice = ppRaw ? Number(ppRaw) : null;
-        if (ppRaw && (purchasePrice == null || !Number.isFinite(purchasePrice) || purchasePrice < 0)) {
-          setError('Purchase price must be a positive number (or left empty).');
-          return;
-        }
+        const num = (raw: string, label: string): number | null => {
+          const t = raw.trim();
+          if (!t) return null;
+          const n = Number(t);
+          if (!Number.isFinite(n) || n < 0) {
+            setError(`${label} must be a positive number (or left empty).`);
+            return Number.NaN;
+          }
+          return n;
+        };
+        const price = num(draft.price, 'Selling price');
+        if (Number.isNaN(price)) return;
+        const purchasePrice = num(draft.purchase_price, 'Purchase price');
+        if (Number.isNaN(purchasePrice)) return;
+        const mrp = num(draft.mrp, 'MRP');
+        if (Number.isNaN(mrp)) return;
+        const wholesalePrice = num(draft.wholesale_price, 'Wholesale price');
+        if (Number.isNaN(wholesalePrice)) return;
+        const int = (raw: string, label: string, fallback: number): number | null => {
+          const t = raw.trim();
+          if (!t) return fallback;
+          const n = Number(t);
+          if (!Number.isInteger(n) || n < 0) {
+            setError(`${label} must be a whole number (0 or more).`);
+            return null;
+          }
+          return n;
+        };
+        const stock = int(draft.stock_quantity, 'Stock quantity', 0);
+        if (stock == null) return;
+        const moq = int(draft.moq, 'Minimum order quantity', 1);
+        if (moq == null) return;
         const payload = {
           category_id: draft.category_id,
           name,
+          sku: draft.sku.trim(),
           description: draft.description.trim(),
           price,
-          purchase_price: purchasePrice,
+          mrp,
+          wholesale_price: wholesalePrice,
+          stock_quantity: stock,
+          moq,
+          status: draft.status,
           photo_url: draft.photo_url.trim(),
+          purchase_price: purchasePrice,
         };
         if (draft.id) {
           const { error: err } = await supabaseUpdateProduct(draft.id, payload);
@@ -257,9 +319,14 @@ export default function ProductCatalog() {
                           </span>
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-gray-900 truncate">{p.name}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-gray-900 truncate">{p.name}</p>
+                            {p.status === 'draft' && (
+                              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">Draft</span>
+                            )}
+                          </div>
                           {p.description && <p className="text-xs text-gray-500 truncate">{p.description}</p>}
-                          <div className="flex items-center gap-2 mt-0.5">
+                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <button
                               onClick={() => void copyProductLink(p)}
                               className="flex items-center gap-1 text-[11px] font-medium text-sky-600 hover:text-sky-800 transition-colors"
@@ -269,14 +336,22 @@ export default function ProductCatalog() {
                             </button>
                             {p.purchase_price != null && (
                               <span className="flex items-center gap-1 text-[11px] text-gray-400" title="Only you can see this">
-                                <Lock size={10} /> internal cost {p.currency} {p.purchase_price}
+                                <Lock size={10} /> internal cost ₹ {p.purchase_price}
                               </span>
                             )}
+                            {p.wholesale_price != null && (
+                              <span className="text-[11px] text-gray-400">wholesale ₹ {p.wholesale_price}</span>
+                            )}
+                            {p.mrp != null && (
+                              <span className="text-[11px] text-gray-400">MRP ₹ {p.mrp}</span>
+                            )}
+                            <span className="text-[11px] text-gray-400">stock {p.stock_quantity ?? 0}</span>
+                            {p.moq > 1 && <span className="text-[11px] text-gray-400">MOQ {p.moq}</span>}
                           </div>
                         </div>
                         {p.price != null && (
                           <span className="text-xs font-semibold text-gray-700 shrink-0">
-                            {p.currency} {p.price}
+                            ₹ {p.price}
                           </span>
                         )}
                         <button
@@ -312,7 +387,7 @@ export default function ProductCatalog() {
       {draft && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setDraft(null)} />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
+          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-gray-900">
                 {draft.id ? 'Edit' : 'New'} {draft.kind === 'category' ? 'Category' : 'Product'}
@@ -349,7 +424,7 @@ export default function ProductCatalog() {
             ) : (
               <>
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Product name</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Product name *</span>
                   <input
                     autoFocus
                     value={draft.name}
@@ -358,37 +433,113 @@ export default function ProductCatalog() {
                     className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
                   />
                 </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">SKU / ID (optional)</span>
+                    <input
+                      value={draft.sku}
+                      onChange={(e) => setDraft({ ...draft, sku: e.target.value })}
+                      placeholder="e.g. CHG-65W-01"
+                      className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Category</span>
+                    <select
+                      value={draft.category_id}
+                      onChange={(e) => setDraft({ ...draft, category_id: e.target.value })}
+                      className="w-full px-3 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Description (optional)</span>
                   <textarea
                     value={draft.description}
                     onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                    rows={3}
+                    rows={2}
                     className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all resize-none"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Selling price (optional)</span>
-                  <input
-                    value={draft.price}
-                    onChange={(e) => setDraft({ ...draft, price: e.target.value })}
-                    inputMode="decimal"
-                    placeholder="e.g. 12.50"
-                    className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                    <Lock size={11} /> Purchase price (internal — never shown to buyers)
-                  </span>
-                  <input
-                    value={draft.purchase_price}
-                    onChange={(e) => setDraft({ ...draft, purchase_price: e.target.value })}
-                    inputMode="decimal"
-                    placeholder="e.g. 7.00"
-                    className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
-                  />
-                </label>
+
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3 flex flex-col gap-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">Pricing (₹)</p>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                      <Lock size={11} /> Purchase price — internal, never shown to buyers
+                    </span>
+                    <input
+                      value={draft.purchase_price}
+                      onChange={(e) => setDraft({ ...draft, purchase_price: e.target.value })}
+                      inputMode="decimal"
+                      placeholder="e.g. 120"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Selling price ₹ (B2C / single)</span>
+                      <input
+                        value={draft.price}
+                        onChange={(e) => setDraft({ ...draft, price: e.target.value })}
+                        inputMode="decimal"
+                        placeholder="e.g. 249"
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">MRP ₹ (optional)</span>
+                      <input
+                        value={draft.mrp}
+                        onChange={(e) => setDraft({ ...draft, mrp: e.target.value })}
+                        inputMode="decimal"
+                        placeholder="e.g. 399"
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                      />
+                    </label>
+                  </div>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Wholesale price ₹ (B2B / bulk)</span>
+                    <input
+                      value={draft.wholesale_price}
+                      onChange={(e) => setDraft({ ...draft, wholesale_price: e.target.value })}
+                      inputMode="decimal"
+                      placeholder="e.g. 199"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                    />
+                  </label>
+                </div>
+
+                <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3 flex flex-col gap-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">Inventory</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Stock quantity</span>
+                      <input
+                        value={draft.stock_quantity}
+                        onChange={(e) => setDraft({ ...draft, stock_quantity: e.target.value })}
+                        inputMode="numeric"
+                        placeholder="e.g. 100"
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Minimum order qty (MOQ)</span>
+                      <input
+                        value={draft.moq}
+                        onChange={(e) => setDraft({ ...draft, moq: e.target.value })}
+                        inputMode="numeric"
+                        placeholder="e.g. 10"
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-200 rounded-xl outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100 transition-all"
+                      />
+                    </label>
+                  </div>
+                </div>
+
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Photo (optional)</span>
                   <div className="flex items-center gap-2">
@@ -418,6 +569,27 @@ export default function ProductCatalog() {
                       Remove uploaded photo
                     </button>
                   )}
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Product status</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['published', 'draft'] as const).map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setDraft({ ...draft, status: opt })}
+                        className={`flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold rounded-xl border transition-all ${
+                          draft.status === opt
+                            ? 'border-yellow-400 bg-yellow-50 text-gray-900'
+                            : 'border-gray-200 bg-gray-50 text-gray-500 hover:border-gray-300'
+                        }`}
+                      >
+                        <span className={`w-3.5 h-3.5 rounded-full border-2 ${draft.status === opt ? 'border-yellow-500 bg-yellow-400' : 'border-gray-300 bg-white'}`} />
+                        {opt === 'published' ? 'Publish Product' : 'Save as Draft'}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </>
             )}
@@ -454,10 +626,10 @@ function supabaseUpdateCategory(id: string, payload: { name: string; keywords: s
 function supabaseDeleteCategory(id: string) {
   return supabase.from('product_categories').delete().eq('id', id);
 }
-function supabaseInsertProduct(payload: { category_id: string; name: string; description: string; price: number | null; purchase_price: number | null; photo_url: string }) {
-  return supabase.from('products').insert(payload).select('id, category_id, name, description, price, currency, photo_url, purchase_price, created_at').maybeSingle();
+function supabaseInsertProduct(payload: Record<string, unknown>) {
+  return supabase.from('products').insert(payload).select('id, category_id, name, sku, description, price, currency, mrp, wholesale_price, stock_quantity, moq, status, photo_url, purchase_price, created_at').maybeSingle();
 }
-function supabaseUpdateProduct(id: string, payload: { category_id: string; name: string; description: string; price: number | null; purchase_price: number | null; photo_url: string }) {
+function supabaseUpdateProduct(id: string, payload: Record<string, unknown>) {
   return supabase.from('products').update(payload).eq('id', id);
 }
 function supabaseDeleteProduct(id: string) {

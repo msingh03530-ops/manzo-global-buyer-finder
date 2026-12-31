@@ -11,9 +11,15 @@ export interface CatalogProduct {
   id: string;
   category_id: string;
   name: string;
+  sku: string;
   description: string;
   price: number | null;
   currency: string;
+  mrp: number | null;
+  wholesale_price: number | null;
+  stock_quantity: number;
+  moq: number;
+  status: 'published' | 'draft';
   photo_url: string;
   purchase_price: number | null;
   created_at: string;
@@ -38,7 +44,7 @@ export async function fetchCategories(): Promise<CatalogCategory[]> {
 export async function fetchProducts(): Promise<CatalogProduct[]> {
   const { data, error } = await supabase
     .from('products')
-    .select('id, category_id, name, description, price, currency, photo_url, purchase_price, created_at')
+    .select('id, category_id, name, sku, description, price, currency, mrp, wholesale_price, stock_quantity, moq, status, photo_url, purchase_price, created_at')
     .order('name');
   if (error) throw new Error(error.message);
   return (data ?? []) as CatalogProduct[];
@@ -137,4 +143,19 @@ export function matchCatalog(
     category: best,
     products: products.filter((p) => p.category_id === best!.id),
   };
+}
+
+// Only published products may appear in outreach email drafts.
+export function publishedProducts(products: CatalogProduct[]): CatalogProduct[] {
+  return products.filter((p) => p.status === 'published');
+}
+
+// Quote lines for outreach drafts: SKU when present, description when
+// present, and always an ₹-based price anchor appropriate to the channel.
+export function productQuoteLine(p: CatalogProduct): string {
+  const sku = p.sku ? ` [${p.sku}]` : '';
+  const wholesale = p.wholesale_price != null ? ` — wholesale ₹${p.wholesale_price}` : '';
+  const single = p.price != null ? ` — ₹${p.price} single piece` : '';
+  const moq = p.moq > 1 ? ` (MOQ ${p.moq})` : '';
+  return `• ${p.name}${sku}${p.description ? ` — ${p.description}` : ''}${wholesale}${single}${moq}`;
 }

@@ -1,4 +1,4 @@
-import { matchCatalog, trackedProductUrl, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
+import { matchCatalog, publishedProducts, trackedProductUrl, EMAIL_SIGNOFF, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
 import type { Company } from '@/lib/types';
 
 export type PitchChannel = 'email' | 'whatsapp' | 'linkedin' | 'x' | 'wholesale' | 'followup';
@@ -80,7 +80,7 @@ export function buildPitch(company: Company, product: string, catalog?: CatalogI
   const catalogBlock = match?.category
     ? [
         `From our ${match.category.name} range, we currently offer:`,
-        ...match.products.map((p) => {
+        ...publishedProducts(match.products).map((p) => {
           const link = catalog?.leadId && catalog?.trackingNo
             ? trackedProductUrl(catalog.leadId, p.id, catalog.trackingNo)
             : '';
