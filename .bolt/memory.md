@@ -22,9 +22,9 @@
 - Public product page `/p/<productId>`: photo, name, description, category, selling price only.
 - Estimate preview modal: "Order Estimate" + non-tax note, ref ID/date, items, buyer block (GSTIN if given), "Download PDF" + "Copy Estimate Summary". No auto-email, no UTR input.
 - Unmatched leads: amber banner in pitch modal + "Re-draft from the latest catalog" link.
-- Country-aware currency: currency resolved from company country everywhere; "converted" badge for legacy-currency leads; unknown-currency countries never fall back to ₹ and get no demo prices.
+- Country-aware currency: resolved from company country everywhere; "converted" badge for legacy-currency leads; unknown-currency countries never fall back to ₹ and get no demo prices.
 - CFO AI panel: up to 4 image links + details/question, "Run Risk Audit"; verdict CLEAR / HOLD / ESCALATE TO FOUNDER.
-- AI HR tab: optional inputs (focus, system prompt to lint, weak agent draft), "Run HR Review"; outputs SOP/policy drafts, prompt lint (drift, tone, internal-term leaks like purchase price/"Kachha Bill"), agent coaching with retry rules, role/capability checks, clean templates with copy button.
+- AI HR tab: optional inputs, "Run HR Review"; outputs SOP/policy drafts, prompt lint (drift, tone, internal-term leaks like purchase price/"Kachha Bill"), agent coaching with retry rules, role/capability checks, clean templates with copy button.
 
 ## Decisions, constraints & rationale
 
@@ -34,9 +34,10 @@
 - Tracked redirect `/r/<leadId>/<productId>?trk=<trackingNo>` logs clicks, renders clean product page; `/p/` fine in plain drafts.
 - Scope discipline: follow user's explicit sequencing; rebuild only what's asked. MOQ ₹2,500 / COD ₹100 advance reused verbatim.
 - FX policy: central pricing helper; unknown FX rate → HOLD with clear message, no guessed margins. PriceTag marks converted amounts; CFO panel shows only the document's currency.
+- **Search API keys are portable across hosts (Vercel/Supabase)**: `live-search` edge function reads `SERPER_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `APIFY_API_KEY` from server-side env with fallback chain. Client-side "key required" gating removed — search runs if server env has a key. Browser-saved keys (Settings) still work and take priority. Keys never exposed to browser from server. Deployed.
 - **AI agents (NVIDIA free endpoint, vision-capable nemotron model family), all strictly advisory, on explicit user click only, default to clear-error/HOLD when unavailable — never fake success:**
-  - CFO AI (risk gatekeeper): reads printed values, cross-checks catalog/MOQ/internal cost; FX mismatch or missing rate → at least HOLD. Redeployed.
-  - CEO AI (strategy), AI Manager (orchestration), **AI HR (Nemotron 3.5 Bolt E4B, shipped)**: SOP/policy drafting for 7-agent pipeline (outreach boundaries, escalation rules), prompt linting/versioning, agent QA/coaching, role/capability checks, template + redaction hygiene. No data mutations or message sending.
+  - CFO AI (risk gatekeeper): reads printed values, cross-checks catalog/MOQ/internal cost; FX mismatch or missing rate → at least HOLD.
+  - CEO AI (strategy), AI Manager (orchestration), AI HR (Nemotron 3.5 Bolt E4B, shipped): SOP/policy drafting for 7-agent pipeline, prompt linting/versioning, agent QA/coaching, role/capability checks, template + redaction hygiene. No data mutations or message sending.
 - No payment/refund/DB mutations from any AI agent; guardrails built into prompts.
 
 ## Open questions & assumptions
@@ -46,3 +47,4 @@
 - NVIDIA endpoint is early-access/free tier; model versioning ("3.5") unverified. If CFO audit says "gatekeeper unavailable", check NVIDIA server key. FX known-rate table coverage limited → unknown countries HOLD by design.
 - Cause of original file flattening unknown; watch for recurrence.
 - Catalog minimal (one product); B2B/B2C variant coverage depends on future entries.
+- Search key env vars must also be set on the host (Vercel/Supabase) at deploy time; untested live with real keys on Vercel yet.

@@ -418,6 +418,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const query = str(input.query, 300);
     const apiKey = input.apiKey ? str(input.apiKey, 200) : "";
 
+    // Server-side key fallback: browser-supplied key wins, else read from
+    // the environment (works on Supabase secrets or any host like Vercel
+    // where the vars are set server-side). Keeps keys out of the client.
+    const envKey = (name: string): string => {
+      try { return (Deno.env.get(name) ?? "").trim(); } catch { return ""; }
+    };
+    const providerKeys: Record<string, string> = {
+      serper: envKey("SERPER_API_KEY"),
+      tavily: envKey("TAVILY_API_KEY"),
+      firecrawl: envKey("FIRECRAWL_API_KEY"),
+      apify: envKey("APIFY_API_KEY"),
+    };
+    const effectiveKey = apiKey || providerKeys[provider] || "";
+
     if (!query) return json({ error: "Provide a search query" }, 400);
 
     const admin = createClient(
@@ -437,10 +451,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let results: NormalizedResult[];
     try {
       switch (provider) {
-        case "serper": results = await searchSerper(query, apiKey); break;
-        case "tavily": results = await searchTavily(query, apiKey); break;
-        case "firecrawl": results = await searchFirecrawl(query, apiKey); break;
-        case "apify": results = await searchApify(query, apiKey); break;
+        case "serper": results = await searchSerper(query, effectiveKey); break;
+        case "tavily": results = await searchTavily(query, effectiveKey); break;
+        case "firecrawl": results = await searchFirecrawl(query, effectiveKey); break;
+        case "apify": results = await searchApify(query, effectiveKey); break;
         case "searxng": results = await searchSearxng(query); break;
         case "nominatim": {
           const geo = await geocode(query);

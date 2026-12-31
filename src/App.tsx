@@ -168,12 +168,8 @@ export default function App() {
     const city = f.city.trim();
     const typeLabel = f.buyerType ? f.buyerType.replace(/s$/, '') : 'business';
 
-    if (providerNeedsKey(provider) && !apiKeys[provider]) {
-      setShowSettings(true);
-      setLiveError(`${provider} needs an API key for Live mode — add it in Settings.`);
-      return;
-    }
-
+    // A browser key is optional now — the search server falls back to its
+    // own environment keys (e.g. set in Supabase secrets or on Vercel).
     setLiveSearching(true);
     setLiveError(null);
     setHasSearchedLive(true);
@@ -412,7 +408,7 @@ export default function App() {
     downloadLeadsCsv(leads, `manzo-global-leads-${stamp}.csv`);
   }, [leads]);
 
-  const modeIsUsable = demoMode || !providerNeedsKey(settings?.search_provider ?? 'duckduckgo') || !!apiKeys[settings?.search_provider ?? 'duckduckgo'];
+  const modeIsUsable = true; // server-side env keys make browser keys optional
 
   return (
     <div className="min-h-screen bg-[#fafaf7] text-gray-900">
@@ -423,11 +419,6 @@ export default function App() {
         savedCount={savedCount}
         mode={mode}
         onModeChange={(m) => {
-          if (m === 'live' && !modeIsUsable) {
-            setShowSettings(true);
-            setLiveError('Live mode needs an API key for your chosen provider — add one in Settings, or pick a keyless provider (DuckDuckGo / SearXNG).');
-            return;
-          }
           updateSettings({ mode: m });
         }}
         onOpenSettings={() => setShowSettings(true)}

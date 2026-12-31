@@ -109,6 +109,11 @@ export interface LiveSearchResponse {
   error?: string;
 }
 
+// Browser key is now optional: the live-search edge function falls back
+// to server-side environment keys (SERPER_API_KEY, TAVILY_API_KEY,
+// FIRECRAWL_API_KEY, APIFY_API_KEY) when the user has not pasted one.
+// The app therefore never blocks on a missing key — if neither side has
+// one, the search itself returns a clear error.
 export function providerNeedsKey(provider: SearchProvider): boolean {
   return ['serper', 'tavily', 'firecrawl', 'apify'].includes(provider);
 }
