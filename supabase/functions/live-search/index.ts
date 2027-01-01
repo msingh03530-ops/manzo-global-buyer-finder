@@ -54,6 +54,50 @@ async function cacheSet(key: string, value: unknown): Promise<void> {
   }
 }
 
+// ---------- Circuit breaker ----------
+// After CB_THRESHOLD consecutive provider failures the circuit opens and
+// requests fail fast for CB_COOLDOWN_MS instead of hanging on timeouts.
+// State lives in Redis when configured (shared across instances), with an
+// in-memory fallback so the breaker still works with no Redis.
+const CB_THRESHOLD = 3;
+const CB_COOLDOWN_MS = 2 * 60 * 1000;
+
+interface CircuitState { fails: number; openedAt: number }
+
+const memCircuits = new Map<string, CircuitState>();
+
+async function readCircuit(provider: string): Promise<CircuitState> {
+  const raw = await cacheGet(`cb:${provider}`);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as CircuitState;
+      if (typeof parsed.fails === "number") return parsed;
+    } catch {
+      // corrupt entry — fall back to memory
+    }
+  }
+  return memCircuits.get(provider) ?? { fails: 0, openedAt: 0 };
+}
+
+async function writeCircuit(provider: string, state: CircuitState): Promise<void> {
+  memCircuits.set(provider, state);
+  await cacheSet(`cb:${provider}`, state);
+}
+
+async function recordProviderSuccess(provider: string): Promise<void> {
+  await writeCircuit(provider, { fails: 0, openedAt: 0 });
+}
+
+async function recordProviderFailure(provider: string): Promise<void> {
+  const cur = await readCircuit(provider);
+  const fails = cur.fails + 1;
+  await writeCircuit(provider, { fails, openedAt: fails >= CB_THRESHOLD ? Date.now() : 0 });
+}
+
+function circuitIsOpen(state: CircuitState): boolean {
+  return state.openedAt > 0 && Date.now() - state.openedAt < CB_COOLDOWN_MS;
+}
+
 interface CatalogRow {
   id: string;
   name: string;
@@ -503,6 +547,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
       ...catalog.products.flatMap((p) => tokens(`${p.name} ${p.description}`)),
     ];
 
+    // Circuit breaker: if this provider keeps failing, fail fast with a
+    // clear message instead of burning the full timeout on every attempt.
+    const circuit = await readCircuit(provider);
+    if (circuitIsOpen(circuit)) {
+      const secs = Math.max(1, Math.ceil((CB_COOLDOWN_MS - (Date.now() - circuit.openedAt)) / 1000));
+      return json({
+        error: `${provider} is temporarily paused after repeated failures. Try again in ${secs}s or pick another provider in Settings.`,
+        circuit_open: true,
+      }, 200);
+    }
+
     // Route the search to the chosen provider. Nominatim as a "search"
     // provider answers with geocoded place results (used by the app for
     // map pins and free lookups).
@@ -530,7 +585,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
         case "duckduckgo":
         default: results = await searchDuckDuckGo(query);
       }
+      await recordProviderSuccess(provider);
     } catch (err) {
+      await recordProviderFailure(provider);
       const msg = err instanceof Error ? err.message : "search provider failed";
       return json({ error: `Search provider failed: ${msg}` }, 200);
     }
