@@ -437,7 +437,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const categoryName = Array.isArray(catRaw) ? (catRaw[0]?.name ?? "") : (catRaw?.name ?? "");
 
     const photo = row.photo_url
-      ? `<img src="${esc(row.photo_url)}" alt="${esc(row.name)}" />`
+      ? `<img src="${esc(row.photo_url)}" alt="${esc(row.name)}" loading="lazy" decoding="async" />`
       : "";
 
     const hasSingle = row.price != null;

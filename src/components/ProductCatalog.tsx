@@ -336,7 +336,7 @@ export default function ProductCatalog() {
                     items.map((p) => (
                       <div key={p.id} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
                         {p.photo_url ? (
-                          <img src={p.photo_url} alt="" className="w-10 h-10 rounded-lg object-cover border border-gray-100 shrink-0" />
+                          <img src={p.photo_url} alt="" loading="lazy" decoding="async" className="w-10 h-10 rounded-lg object-cover border border-gray-100 shrink-0" />
                         ) : (
                           <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-gray-50 text-gray-300 shrink-0">
                             <Package size={16} />
@@ -599,7 +599,7 @@ export default function ProductCatalog() {
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Photo (optional)</span>
                   <div className="flex items-center gap-2">
                     {draft.photo_url ? (
-                      <img src={draft.photo_url} alt="" className="w-12 h-12 rounded-lg object-cover border border-gray-100 shrink-0" />
+                      <img src={draft.photo_url} alt="" loading="lazy" decoding="async" className="w-12 h-12 rounded-lg object-cover border border-gray-100 shrink-0" />
                     ) : (
                       <span className="flex items-center justify-center w-12 h-12 rounded-lg bg-gray-50 text-gray-300 shrink-0">
                         <Camera size={18} />

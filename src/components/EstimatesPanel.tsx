@@ -236,7 +236,7 @@ export default function EstimatesPanel() {
 
                 <div className="flex gap-3 items-center bg-gray-50 border border-gray-100 rounded-xl p-3">
                   {prod?.photo_url ? (
-                    <img src={prod.photo_url} alt="" className="w-16 h-16 rounded-lg object-cover border border-gray-100 shrink-0" />
+                    <img src={prod.photo_url} alt="" loading="lazy" decoding="async" className="w-16 h-16 rounded-lg object-cover border border-gray-100 shrink-0" />
                   ) : (
                     <span className="flex items-center justify-center w-16 h-16 rounded-lg bg-gray-100 text-gray-300 shrink-0">
                       <Package size={22} />
