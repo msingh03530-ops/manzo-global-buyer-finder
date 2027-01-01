@@ -294,6 +294,10 @@ export default function App() {
       .catch(() => undefined);
   }, []);
 
+  const savedCount = leads.length;
+  const [queueCount, setQueueCount] = useState(0);
+  const [hotLeadIds, setHotLeadIds] = useState<Set<string>>(new Set());
+
   // Pending approval count for the Outreach badge (polls lightly)
   useEffect(() => {
     let alive = true;
@@ -379,10 +383,6 @@ export default function App() {
       setError('Could not save notes. Please try again.');
     }
   }, []);
-
-  const savedCount = leads.length;
-  const [queueCount, setQueueCount] = useState(0);
-  const [hotLeadIds, setHotLeadIds] = useState<Set<string>>(new Set());
 
   // Load hot flags (interested replies) and refresh with the queue badge
   useEffect(() => {
