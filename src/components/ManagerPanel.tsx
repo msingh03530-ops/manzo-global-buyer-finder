@@ -49,7 +49,7 @@ export default function ManagerPanel() {
         </p>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-2xl p-5 flex flex-col gap-3">
+      <div className="glass rounded-2xl p-5 flex flex-col gap-3">
         <label className="flex flex-col gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Goal for this run (optional)</span>
           <input
@@ -85,7 +85,7 @@ export default function ManagerPanel() {
       {plan && !fallback && (
         <div className="flex flex-col gap-4">
           {plan.ordered_tasks.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><ListOrdered size={13} /> Ordered tasks</h2>
               <div className="flex flex-col gap-3">
                 {plan.ordered_tasks.map((t, i) => (
@@ -105,7 +105,7 @@ export default function ManagerPanel() {
           )}
 
           {plan.stuck_jobs.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><Puzzle size={13} /> Stuck jobs & re-routes</h2>
               <div className="flex flex-col gap-3">
                 {plan.stuck_jobs.map((j, i) => (
@@ -120,7 +120,7 @@ export default function ManagerPanel() {
           )}
 
           {(plan.rate_limit_plan.backoff || plan.rate_limit_plan.fallback_pool) && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><Gauge size={13} /> Rate-limit plan</h2>
               {plan.rate_limit_plan.backoff && (
                 <p className="text-sm text-gray-700"><span className="font-semibold">Backoff:</span> {plan.rate_limit_plan.backoff}</p>
@@ -133,7 +133,7 @@ export default function ManagerPanel() {
 
           <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {plan.tool_steps.length > 0 && (
-              <div className="bg-white border border-gray-200 rounded-2xl p-4">
+              <div className="glass rounded-2xl p-4">
                 <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-2"><Wrench size={13} /> Tool steps</h3>
                 <ul className="flex flex-col gap-1.5">
                   {plan.tool_steps.map((s, i) => (
@@ -145,7 +145,7 @@ export default function ManagerPanel() {
               </div>
             )}
             {plan.ui_ops.length > 0 && (
-              <div className="bg-white border border-gray-200 rounded-2xl p-4">
+              <div className="glass rounded-2xl p-4">
                 <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-2"><Monitor size={13} /> Human UI checks (sandbox)</h3>
                 <ul className="flex flex-col gap-1.5">
                   {plan.ui_ops.map((s, i) => (
@@ -159,7 +159,7 @@ export default function ManagerPanel() {
           </section>
 
           {plan.patch_suggestions.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><Code2 size={13} /> Patch suggestions (drafts for your review)</h2>
               <div className="flex flex-col gap-3">
                 {plan.patch_suggestions.map((p, i) => (
@@ -173,7 +173,7 @@ export default function ManagerPanel() {
           )}
 
           {plan.escalations.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><CornerUpRight size={13} /> Escalations</h2>
               <div className="flex flex-col gap-2">
                 {plan.escalations.map((e, i) => (
@@ -189,7 +189,7 @@ export default function ManagerPanel() {
           )}
 
           {plan.manager_note && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-2"><ClipboardList size={13} /> Manager note</h2>
               <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line">{plan.manager_note}</p>
             </section>

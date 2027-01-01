@@ -85,7 +85,7 @@ export default function RepliesPanel({ leads, onProcessed }: Props) {
         </button>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-2xl p-4 flex flex-col gap-2">
+      <div className="glass rounded-2xl p-4 flex flex-col gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Process a reply (or point your mail webhook here)</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input
@@ -156,7 +156,7 @@ export default function RepliesPanel({ leads, onProcessed }: Props) {
             const meta = CLASS_META[r.classification];
             const Icon = meta.icon;
             return (
-              <div key={r.id} className="bg-white border border-gray-200 rounded-2xl p-4 flex flex-col gap-2">
+              <div key={r.id} className="glass rounded-2xl p-4 flex flex-col gap-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">

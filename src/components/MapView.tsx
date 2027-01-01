@@ -58,7 +58,7 @@ export default function MapView({ leads, demoMode }: Props) {
   const pinned = leads.filter((l) => l.lat != null && l.lon != null).length;
 
   return (
-    <div className="relative bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+    <div className="relative glass rounded-2xl overflow-hidden">
       {demoMode && (
         <span className="absolute top-3 left-3 z-[500] text-[10px] font-bold uppercase tracking-wide bg-gray-900/80 text-yellow-300 px-2.5 py-1 rounded-full">
           Demo Mode — sample locations

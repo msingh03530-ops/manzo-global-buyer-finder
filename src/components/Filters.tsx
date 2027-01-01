@@ -33,7 +33,7 @@ export default function Filters({ filters, onChange, onSearch }: Props) {
   const set = (patch: Partial<FilterState>) => onChange({ ...filters, ...patch });
 
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+    <div className="glass rounded-2xl p-4 sm:p-5">
       <div className="flex items-center gap-2 text-sm font-semibold text-gray-900 mb-4">
         <SlidersHorizontal size={16} className="text-yellow-500" />
         Search & Filter

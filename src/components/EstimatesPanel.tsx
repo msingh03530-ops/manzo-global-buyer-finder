@@ -134,7 +134,7 @@ export default function EstimatesPanel() {
           {rows.map((r) => {
             const prod = Array.isArray(r.products) ? r.products[0] : r.products;
             return (
-              <div key={r.id} className="bg-white border border-gray-200 rounded-2xl p-5 flex flex-col gap-3">
+              <div key={r.id} className="glass rounded-2xl p-5 flex flex-col gap-3">
                 <div className="flex flex-wrap items-start gap-3">
                   <span className="flex items-center justify-center w-10 h-10 rounded-xl bg-yellow-100 text-yellow-700 shrink-0">
                     <Package size={17} />

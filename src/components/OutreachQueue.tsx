@@ -130,7 +130,7 @@ export default function OutreachQueue({ resendKey, fromEmail }: Props) {
         </div>
       )}
 
-      <div className="bg-white border border-gray-200 rounded-2xl p-4">
+      <div className="glass rounded-2xl p-4">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Do-not-contact list (unsubscribes)</h3>
         <p className="text-[11px] text-gray-400 mb-3">Queued and approved sends to these addresses are always blocked.</p>
         <div className="flex gap-2">
@@ -195,7 +195,7 @@ export default function OutreachQueue({ resendKey, fromEmail }: Props) {
             const busy = busyId === item.id;
             const isDue = item.status === 'scheduled' && item.scheduled_for && new Date(item.scheduled_for) <= new Date();
             return (
-              <div key={item.id} className="bg-white border border-gray-200 rounded-2xl p-4 flex flex-col gap-3">
+              <div key={item.id} className="glass rounded-2xl p-4 flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -257,7 +257,7 @@ export default function OutreachQueue({ resendKey, fromEmail }: Props) {
       )}
 
       {history.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-2xl p-4">
+        <div className="glass rounded-2xl p-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">History</h3>
           <div className="flex flex-col gap-2">
             {history.slice(0, 20).map((item) => (

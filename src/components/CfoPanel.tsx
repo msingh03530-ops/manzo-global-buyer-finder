@@ -71,7 +71,7 @@ export default function CfoPanel() {
         </p>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-2xl p-5 flex flex-col gap-4">
+      <div className="glass rounded-2xl p-5 flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Invoice / receipt image URLs (one per line, max 4)</span>
           <textarea
@@ -146,7 +146,7 @@ export default function CfoPanel() {
           )}
 
           {result.amounts_found.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><IndianRupee size={13} /> Amounts found</h2>
               <div className="flex flex-wrap gap-2">
                 {result.amounts_found.map((a, i) => (
@@ -169,7 +169,7 @@ export default function CfoPanel() {
           )}
 
           {(result.mismatches.length > 0 || result.hidden_charges.length > 0) && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><FileWarning size={13} /> Problems found</h2>
               <ul className="flex flex-col gap-1.5">
                 {result.mismatches.map((m, i) => (
@@ -189,13 +189,13 @@ export default function CfoPanel() {
           {(result.quote_vs_spec || result.margin_note) && (
             <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {result.quote_vs_spec && (
-                <div className="bg-white border border-gray-200 rounded-2xl p-4">
+                <div className="glass rounded-2xl p-4">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-1.5"><LinkIcon size={13} /> Quote vs catalog / spec</h3>
                   <p className="text-sm text-gray-700 leading-relaxed">{result.quote_vs_spec}</p>
                 </div>
               )}
               {result.margin_note && (
-                <div className="bg-white border border-gray-200 rounded-2xl p-4">
+                <div className="glass rounded-2xl p-4">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-1.5"><IndianRupee size={13} /> Margin & constraints</h3>
                   <p className="text-sm text-gray-700 leading-relaxed">{result.margin_note}</p>
                 </div>

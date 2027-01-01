@@ -63,7 +63,7 @@ export default function HrPanel() {
         </p>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-2xl p-5 flex flex-col gap-4">
+      <div className="glass rounded-2xl p-5 flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Focus for this review (optional)</span>
           <input
@@ -120,7 +120,7 @@ export default function HrPanel() {
       {review && !fallback && (
         <div className="flex flex-col gap-4">
           {review.sop_drafts.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><FileText size={13} /> SOP & policy drafts</h2>
               <div className="flex flex-col gap-3">
                 {review.sop_drafts.map((s, i) => (
@@ -140,7 +140,7 @@ export default function HrPanel() {
           )}
 
           {(review.prompt_lint.issues.length > 0 || review.prompt_lint.tone_note || review.prompt_lint.version_note) && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><Wand2 size={13} /> Prompt lint</h2>
               {review.prompt_lint.issues.length > 0 && (
                 <ul className="flex flex-col gap-1.5">
@@ -157,7 +157,7 @@ export default function HrPanel() {
           )}
 
           {review.agent_coaching.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><GraduationCap size={13} /> Agent coaching</h2>
               <div className="flex flex-col gap-3">
                 {review.agent_coaching.map((c, i) => (
@@ -172,7 +172,7 @@ export default function HrPanel() {
           )}
 
           {review.role_checks.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><UserCheck size={13} /> Role / capability checks</h2>
               <div className="flex flex-col gap-3">
                 {review.role_checks.map((r, i) => (
@@ -188,7 +188,7 @@ export default function HrPanel() {
           )}
 
           {review.templates.length > 0 && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><MessageSquareText size={13} /> Clean templates</h2>
               <div className="flex flex-col gap-3">
                 {review.templates.map((t, i) => (
@@ -210,7 +210,7 @@ export default function HrPanel() {
           )}
 
           {review.hr_note && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-2"><Users size={13} /> HR note</h2>
               <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line">{review.hr_note}</p>
             </section>

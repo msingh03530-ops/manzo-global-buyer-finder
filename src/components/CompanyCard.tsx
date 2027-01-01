@@ -50,7 +50,7 @@ export default function CompanyCard({ company, product, savedLeadId, onSave, onR
   return (
     <div
       onClick={() => onOpen(company)}
-      className="group bg-white border border-gray-200 rounded-2xl p-5 flex flex-col gap-3.5 cursor-pointer transition-all duration-200 hover:border-yellow-400 hover:shadow-[0_8px_30px_rgba(234,179,8,0.15)] hover:-translate-y-0.5"
+      className="group glass rounded-2xl p-5 flex flex-col gap-3.5 cursor-pointer transition-all duration-200 hover:shadow-[0_8px_30px_rgba(234,179,8,0.25)] hover:-translate-y-0.5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

@@ -71,7 +71,7 @@ function PriceCell({ company, product }: { company: Company; product: string }) 
 
 export default function ResultsTable({ companies, product, leadByCompany, onSave, onRemove, onOpen, onPitch }: Props) {
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+    <div className="glass rounded-2xl overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

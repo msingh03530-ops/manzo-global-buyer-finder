@@ -39,7 +39,7 @@ export default function CeoPanel() {
         </p>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-2xl p-5 flex flex-col gap-3">
+      <div className="glass rounded-2xl p-5 flex flex-col gap-3">
         <label className="flex flex-col gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">Your question (optional)</span>
           <input
@@ -74,7 +74,7 @@ export default function CeoPanel() {
 
       {brief && !fallback && (
         <div className="flex flex-col gap-4">
-          <section className="bg-white border border-gray-200 rounded-2xl p-5">
+          <section className="glass rounded-2xl p-5">
             <h2 className="text-xs font-bold uppercase tracking-wide text-gray-400 mb-2">Executive summary</h2>
             <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-line">{brief.summary ?? '—'}</p>
             {brief.risks.length > 0 && (
@@ -92,22 +92,22 @@ export default function CeoPanel() {
           </section>
 
           <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white border border-gray-200 rounded-2xl p-4">
+            <div className="glass rounded-2xl p-4">
               <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-1.5"><Users size={13} /> HR / Process</h3>
               <p className="text-sm text-gray-700 leading-relaxed">{brief.hr_note ?? '—'}</p>
             </div>
-            <div className="bg-white border border-gray-200 rounded-2xl p-4">
+            <div className="glass rounded-2xl p-4">
               <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-1.5"><IndianRupee size={13} /> CFO / Margins</h3>
               <p className="text-sm text-gray-700 leading-relaxed">{brief.cfo_note ?? '—'}</p>
             </div>
-            <div className="bg-white border border-gray-200 rounded-2xl p-4">
+            <div className="glass rounded-2xl p-4">
               <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-1.5"><KanbanSquare size={13} /> Manager / Pipeline</h3>
               <p className="text-sm text-gray-700 leading-relaxed">{brief.manager_note ?? '—'}</p>
             </div>
           </section>
 
           {brief.options.some(Boolean) && (
-            <section className="bg-white border border-gray-200 rounded-2xl p-5">
+            <section className="glass rounded-2xl p-5">
               <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-3"><Lightbulb size={13} /> Options & trade-offs</h2>
               <div className="flex flex-col gap-3">
                 {brief.options.filter(Boolean).map((o, i) => (
