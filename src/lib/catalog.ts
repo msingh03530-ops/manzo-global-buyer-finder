@@ -38,7 +38,7 @@ export async function fetchCategories(): Promise<CatalogCategory[]> {
     .from('product_categories')
     .select('*')
     .order('name');
-  if (error) throw new Error(error.message);
+  if (error) throw new Error('Could not load catalog categories. Please try again.');
   return (data ?? []) as CatalogCategory[];
 }
 
@@ -47,7 +47,7 @@ export async function fetchProducts(): Promise<CatalogProduct[]> {
     .from('products')
     .select('id, category_id, name, sku, description, price, currency, mrp, wholesale_price, stock_quantity, retail_moq, wholesale_moq, status, photo_url, purchase_price, created_at')
     .order('name');
-  if (error) throw new Error(error.message);
+  if (error) throw new Error('Could not load catalog products. Please try again.');
   return (data ?? []) as CatalogProduct[];
 }
 
