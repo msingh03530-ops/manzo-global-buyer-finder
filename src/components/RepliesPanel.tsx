@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Inbox, Flame, Tags, Ban, FileText, DollarSign, HelpCircle, Loader2, Trash2, AlertTriangle, Send } from 'lucide-react';
 import { fetchReplies, processReply, type InboundReply, type ReplyClass } from '@/lib/replies';
+import { CardRowSkeleton } from '@/components/Skeleton';
 
 interface Props {
   leads: Array<{ id: string; companyName: string; contactEmail: string }>;
@@ -137,8 +138,9 @@ export default function RepliesPanel({ leads, onProcessed }: Props) {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-14 text-gray-500 gap-3">
-          <Loader2 size={20} className="animate-spin" /> <span className="text-sm">Loading replies…</span>
+        <div className="flex flex-col gap-3">
+          <CardRowSkeleton />
+          <CardRowSkeleton />
         </div>
       ) : replies.length === 0 ? (
         <div className="bg-white border border-dashed border-gray-300 rounded-2xl py-14 flex flex-col items-center text-center px-6">

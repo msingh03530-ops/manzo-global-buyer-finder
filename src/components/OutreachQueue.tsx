@@ -8,6 +8,7 @@ import {
   type QueueItem, type QueueChannel,
 } from '@/lib/outreach';
 import { whatsappUrl } from '@/lib/pitch';
+import { CardRowSkeleton } from '@/components/Skeleton';
 
 interface Props {
   resendKey: string | null;
@@ -171,8 +172,10 @@ export default function OutreachQueue({ resendKey, fromEmail }: Props) {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-20 text-gray-500 gap-3">
-          <Loader2 size={20} className="animate-spin" /> <span className="text-sm">Loading the queue…</span>
+        <div className="flex flex-col gap-3">
+          <CardRowSkeleton />
+          <CardRowSkeleton />
+          <CardRowSkeleton />
         </div>
       ) : active.length === 0 ? (
         <div className="bg-white border border-dashed border-gray-300 rounded-2xl py-16 flex flex-col items-center text-center px-6">

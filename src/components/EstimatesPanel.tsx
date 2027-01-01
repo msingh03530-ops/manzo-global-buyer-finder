@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, Loader2, Download, Copy, Check, RefreshCw, Package, Eye, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { CardRowSkeleton } from '@/components/Skeleton';
 
 interface EstimateRow {
   id: string;
@@ -91,9 +92,10 @@ export default function EstimatesPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-24 text-gray-500 gap-3">
-        <Loader2 size={20} className="animate-spin" />
-        <span className="text-sm">Loading order estimates…</span>
+      <div className="flex flex-col gap-3">
+        <CardRowSkeleton />
+        <CardRowSkeleton />
+        <CardRowSkeleton />
       </div>
     );
   }

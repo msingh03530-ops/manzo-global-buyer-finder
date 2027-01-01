@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Package, Plus, Pencil, Trash2, Loader2, FolderPlus, Tag, Check, X, AlertTriangle, Link2, Camera, Lock, RefreshCw, Wand2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { CatalogSkeleton } from '@/components/Skeleton';
 import {
   fetchCategories,
   fetchProducts,
@@ -251,9 +252,8 @@ export default function ProductCatalog() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-24 text-gray-500 gap-3">
-        <Loader2 size={20} className="animate-spin" />
-        <span className="text-sm">Loading your catalog…</span>
+      <div className="flex flex-col gap-6">
+        <CatalogSkeleton sections={3} />
       </div>
     );
   }

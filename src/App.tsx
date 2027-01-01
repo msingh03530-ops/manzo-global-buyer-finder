@@ -20,6 +20,7 @@ import CfoPanel from '@/components/CfoPanel';
 import ManagerPanel from '@/components/ManagerPanel';
 import HrPanel from '@/components/HrPanel';
 import AgentAutoRunner from '@/components/AgentAutoRunner';
+import { CardGridSkeleton } from '@/components/Skeleton';
 import AutoAgentsBanner from '@/components/AutoAgentsBanner';
 import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
@@ -506,14 +507,10 @@ export default function App() {
             )}
 
             {loading ? (
-              <div className="flex items-center justify-center py-24 text-gray-500 gap-3">
-                <Loader2 size={20} className="animate-spin" />
-                <span className="text-sm">Loading the global directory…</span>
-              </div>
+              <CardGridSkeleton count={6} />
             ) : !demoMode && liveSearching ? (
-              <div className="flex items-center justify-center py-24 text-gray-500 gap-3">
-                <Loader2 size={20} className="animate-spin" />
-                <span className="text-sm">Searching the live web via {settings?.search_provider}…</span>
+              <div className="flex flex-col gap-3">
+                <CardGridSkeleton count={6} />
               </div>
             ) : results.length === 0 ? (
               <div className="bg-white border border-dashed border-gray-300 rounded-2xl py-20 flex flex-col items-center text-center px-6">
