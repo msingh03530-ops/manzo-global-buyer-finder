@@ -426,7 +426,7 @@ export default function App() {
       />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8 lg:pl-[16.5rem] flex flex-col gap-6">
-        {view !== 'discover' && <AutoAgentsBanner />}
+        <AutoAgentsBanner />
         {error && (
           <div className="flex items-center justify-between gap-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
             <span>{error}</span>
