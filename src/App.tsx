@@ -20,7 +20,6 @@ import CfoPanel from '@/components/CfoPanel';
 import ManagerPanel from '@/components/ManagerPanel';
 import HrPanel from '@/components/HrPanel';
 import AgentAutoRunner from '@/components/AgentAutoRunner';
-import AgentStatusPanel from '@/components/AgentStatusPanel';
 import AutoAgentsBanner from '@/components/AutoAgentsBanner';
 import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
@@ -459,10 +458,7 @@ export default function App() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
-              <Filters filters={filters} onChange={setFilters} onSearch={runSearch} />
-              <AgentStatusPanel mode={mode} />
-            </div>
+            <Filters filters={filters} onChange={setFilters} onSearch={runSearch} />
 
             <StatsBar
               totalCompanies={demoMode ? companies.length : liveLeads.length}

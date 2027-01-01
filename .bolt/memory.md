@@ -16,10 +16,10 @@
 
 ## Visual design & UX direction
 
-- **UI shell (current, restored version): left sidebar + top status bar** with Demo/Live toggle and "System Online" indicator; top nav tabs (Catalog, Estimates, CEO AI, CFO AI, AI HR, etc.). Sidebar/status-bar shell is the canonical layout after the restore.
+- **Canonical shell: left sidebar + top status bar** with Demo/Live toggle and "System Online" indicator; top nav tabs (Catalog, Estimates, CEO AI, CFO AI, AI HR, etc.).
+- **Jasoos Agent panel: resolved — lives in the sidebar** as a compact dark card below nav (above Settings), yellow bot icon, Active/Standby badge, last-run time, "Run Now" + "Turn On/Off" buttons, visible on all views (desktop sidebar; mobile menu possible later). The former right-side panel on Discover was removed; Discover filters now use full width. Open question about rebuilding the old right-panel variant is closed.
 - Discover page has a **large yellow gradient hero** ("Discover businesses, buyers, suppliers & opportunities worldwide").
-- **Auto AI Agents banner with Turn On/Off button appears across all views.**
-- An alternate (newer, unrestored) shell variant existed with a compact "Global Buyer Search" header and a right-side **"Jasoos Agent" panel**; it was lost in the restore and is pending user decision on whether to rebuild.
+- Auto AI Agents banner with Turn On/Off button appears across all views.
 - Catalog: categories with optional match keywords; products with name, auto-generated editable SKU, description, selling price, optional photo + internal purchase price; inline CRUD; starts empty, no demo seeds. SKU auto-prefix + random code, duplicate-checked, "Regenerate" click.
 - Photos: URL paste or ~400 KB upload; thumbnails in catalog, public pages, estimates. Purchase price lock icon (internal only).
 - Public product page `/p/<productId>`: photo, name, description, category, selling price only.
@@ -46,10 +46,10 @@
 
 ## Open questions & assumptions
 
-- Awaiting user decision: rebuild the lost "Jasoos Agent" right panel + compact "Global Buyer Search" header, or keep the restored sidebar shell (bug fix only).
 - Missing/undeployed edge functions: `send-outreach`, `track-email`, `reply-webhook`, `ai-triage`; frontend knows endpoints. Click counts logged but no stats view.
 - No existing 7-agent pipeline yet — agents' SOPs reference it aspirationally; pipeline itself unbuilt.
 - NVIDIA endpoint is early-access/free tier; model versioning ("3.5") unverified. If CFO audit says "gatekeeper unavailable", check NVIDIA server key. FX known-rate coverage limited → unknown countries HOLD by design.
 - Cause of original file flattening unknown; watch for recurrence.
 - Catalog minimal (one product); B2B/B2C variant coverage depends on future entries.
 - Search key env vars must also be set on the host (Vercel/Supabase) at deploy time; untested live with real keys on Vercel yet.
+- Jasoos Agent card sizing/placement in sidebar awaits user preview feedback; mobile-menu inclusion not yet done.

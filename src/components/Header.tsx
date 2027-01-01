@@ -1,9 +1,10 @@
 import * as React from 'react';
 import {
-  Activity, Bell, BookmarkCheck, Bot, BriefcaseBusiness, Building2, ClipboardList,
+  Activity, Bell, BookmarkCheck, Bot, BriefcaseBusiness, Building2,
   Crown, FileText, Globe2, LayoutDashboard, Menu, Package, Radio, Send, Settings,
   ShieldCheck, Users, X,
 } from 'lucide-react';
+import AgentStatusPanel from '@/components/AgentStatusPanel';
 
 interface Props {
   view: 'discover' | 'pipeline' | 'saved' | 'outreach' | 'catalog' | 'estimates' | 'ceo' | 'cfo' | 'manager' | 'hr';
@@ -85,7 +86,11 @@ export default function Header({ view, onViewChange, savedCount, outreachCount, 
           ].map((item) => renderItem(item, item.label.length + 10))}
         </nav>
 
-        <div className="mt-auto pt-4 border-t border-slate-100">
+        <div className="mt-auto pt-4">
+          <AgentStatusPanel />
+        </div>
+
+        <div className="pt-3 border-t border-slate-100">
           <button onClick={onOpenSettings} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-950 transition-colors">
             <Settings size={16} /> Settings
           </button>
