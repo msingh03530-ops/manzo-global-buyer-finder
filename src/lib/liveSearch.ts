@@ -1,5 +1,5 @@
 export type SearchProvider = 'serper' | 'tavily' | 'firecrawl' | 'apify' | 'duckduckgo' | 'searxng';
-export type MapsProvider = 'nominatim' | 'overpass';
+export type MapsProvider = 'nominatim';
 
 export interface AppSettings {
   id: string;
@@ -53,7 +53,6 @@ export const KEYLESS_PROVIDERS: { value: SearchProvider; label: string; note: st
 
 export const MAPS_PROVIDERS: { value: MapsProvider; label: string; note: string }[] = [
   { value: 'nominatim', label: 'OpenStreetMap / Nominatim', note: 'Free geocoding + map pins' },
-  { value: 'overpass', label: 'Overpass API', note: 'Free detailed POI lookup' },
 ];
 
 export interface LiveLead {

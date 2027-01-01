@@ -288,53 +288,73 @@ async function searchTavily(query: string, key: string): Promise<NormalizedResul
 }
 
 async function searchDuckDuckGo(query: string): Promise<NormalizedResult[]> {
-  const res = await timedFetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
-    headers: { "User-Agent": UA },
-  });
-  if (!res.ok) throw new Error(`DuckDuckGo error ${res.status}`);
-  const html = await res.text();
-  const results: NormalizedResult[] = [];
-  const blockRe = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>([\s\S]*?)(?=<a[^>]+class="result__a"|<\/body>)/g;
-  let m: RegExpExecArray | null;
-  while ((m = blockRe.exec(html)) !== null && results.length < 20) {
-    let link = m[1].replace(/&amp;/g, "&");
-    const uddg = link.match(/uddg=([^&]+)/);
-    if (uddg) link = decodeURIComponent(uddg[1]);
-    if (!/^https?:\/\//.test(link)) continue;
-    const title = m[2].replace(/<[^>]+>/g, "").trim();
-    const snippet = m[3].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    results.push({
-      source: "duckduckgo",
-      name: title.slice(0, 150) || hostOf(link) || "Unknown",
-      business_type: "",
-      industry: "",
-      address: "",
-      city: "",
-      country: "",
-      contact_name: "",
-      contact_role: "",
-      contact_email: emailFrom(snippet),
-      phone: phoneFrom(snippet),
-      whatsapp: "",
-      website: link,
-      lat: null,
-      lon: null,
-      description: snippet.slice(0, 500),
-      match_score: 70,
-      source_link: link,
-    });
+  // Primary HTML endpoint plus a mirror; whichever answers first wins.
+  const endpoints = [
+    "https://html.duckduckgo.com/html/",
+    "https://lite.duckduckgo.com/lite/",
+  ];
+  let lastErr = "no endpoint reachable";
+  for (const base of endpoints) {
+    try {
+      const res = await timedFetch(`${base}?q=${encodeURIComponent(query)}`, {
+        headers: { "User-Agent": UA },
+      });
+      if (!res.ok) { lastErr = `DuckDuckGo error ${res.status}`; continue; }
+      const html = await res.text();
+      const results: NormalizedResult[] = [];
+      const blockRe = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>([\s\S]*?)(?=<a[^>]+class="result__a"|<\/body>)/g;
+      let m: RegExpExecArray | null;
+      while ((m = blockRe.exec(html)) !== null && results.length < 20) {
+        let link = m[1].replace(/&amp;/g, "&");
+        const uddg = link.match(/uddg=([^&]+)/);
+        if (uddg) link = decodeURIComponent(uddg[1]);
+        if (!/^https?:\/\//.test(link)) continue;
+        const title = m[2].replace(/<[^>]+>/g, "").trim();
+        const snippet = m[3].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        results.push({
+          source: "duckduckgo",
+          name: title.slice(0, 150) || hostOf(link) || "Unknown",
+          business_type: "",
+          industry: "",
+          address: "",
+          city: "",
+          country: "",
+          contact_name: "",
+          contact_role: "",
+          contact_email: emailFrom(snippet),
+          phone: phoneFrom(snippet),
+          whatsapp: "",
+          website: link,
+          lat: null,
+          lon: null,
+          description: snippet.slice(0, 500),
+          match_score: 70,
+          source_link: link,
+        });
+      }
+      if (results.length > 0) return results;
+      lastErr = "DuckDuckGo returned no parseable results (likely blocked)";
+    } catch (err) {
+      lastErr = err instanceof Error ? err.message : String(err);
+    }
   }
-  return results;
+  throw new Error(lastErr);
 }
 
 async function searchSearxng(query: string): Promise<NormalizedResult[]> {
-  // Public instances rotate; try a couple of known keyless endpoints.
-  const instances = ["https://searx.be", "https://search.bus-hit.me"];
+  // Public instances rotate; try several known keyless endpoints.
+  const instances = [
+    "https://searx.be",
+    "https://search.bus-hit.me",
+    "https://searx.tiekoetter.com",
+    "https://paulgo.io",
+    "https://search.inetol.net",
+  ];
   let lastErr = "no instance reachable";
   for (const base of instances) {
     try {
       const res = await timedFetch(`${base}/search?q=${encodeURIComponent(query)}&format=json`, {
-        headers: { "User-Agent": UA },
+        headers: { "User-Agent": UA, "Accept": "application/json" },
       });
       if (!res.ok) { lastErr = `${base} error ${res.status}`; continue; }
       const body = await res.json() as { results?: Array<{ title?: string; url?: string; content?: string }> };
