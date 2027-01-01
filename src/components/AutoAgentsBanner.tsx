@@ -1,7 +1,7 @@
 // Opt-in switch for automatic AI agent runs. Default OFF — turning it on
 // kicks an immediate run, after which each agent refreshes every 6 hours.
 
-import { Bot, Loader2 } from 'lucide-react';
+import { Bot, Loader2, RefreshCw } from 'lucide-react';
 import { AGENT_INTERVAL_MS, useAgentAuto, type AgentId } from '@/lib/agentAuto';
 
 const LABELS: Record<AgentId, string> = {
@@ -38,7 +38,7 @@ export default function AutoAgentsBanner() {
         <p className="text-xs text-gray-500 mt-0.5">
           {on ? (
             <>
-              CEO, CFO, Manager &amp; HR review your pipeline automatically every 6 hours.
+              CEO, CFO, Manager &amp; HR agents are reviewing your pipeline automatically.
               {Object.entries(lastRun).some(([, t]) => t) && (
                 <> Last runs:{' '}
                   {(Object.entries(lastRun) as Array<[AgentId, number]>)
@@ -49,10 +49,16 @@ export default function AutoAgentsBanner() {
               )}
             </>
           ) : (
-            'Turn on to let the CEO, CFO, Manager & HR agents review your pipeline automatically every 6 hours. They stay advisory — nothing is sent and nothing is changed.'
+            'Turn on to let the CEO, CFO, Manager & HR agents review your pipeline automatically. They stay advisory — nothing is sent and nothing is changed.'
           )}
         </p>
       </div>
+      <button
+        onClick={() => window.dispatchEvent(new Event('manzo:agents-run-now'))}
+        className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full transition-all active:scale-[0.98] backdrop-blur-sm text-gray-900 bg-yellow-400 hover:bg-yellow-300 shadow-sm"
+      >
+        <RefreshCw size={12} /> Run Scan Now
+      </button>
       <button
         onClick={() => {
           void (async () => {
