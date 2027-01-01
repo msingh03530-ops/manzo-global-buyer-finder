@@ -461,11 +461,6 @@ export default function App() {
               <div>
                 <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Global Buyer Search</h2>
               </div>
-              <span className="text-[11px] text-gray-500 max-w-xs text-right">
-                {demoMode
-                  ? 'Showing seeded demo directory. Add API keys or use a keyless provider for real web results.'
-                  : 'Live mode — results come from the web via the selected provider. Demo data is excluded.'}
-              </span>
             </div>
 
             <Filters filters={filters} onChange={setFilters} onSearch={runSearch} />
