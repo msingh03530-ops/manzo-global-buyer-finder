@@ -21,7 +21,6 @@ import ManagerPanel from '@/components/ManagerPanel';
 import HrPanel from '@/components/HrPanel';
 import AgentAutoRunner from '@/components/AgentAutoRunner';
 import AutoAgentsBanner from '@/components/AutoAgentsBanner';
-import AgentStatusPanel from '@/components/AgentStatusPanel';
 import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
 import { getAllLeads, putLead, deleteLead as vaultDeleteLead, getKV, setKV } from '@/lib/vault';
@@ -426,7 +425,7 @@ export default function App() {
       />
 
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-8 lg:pl-[16.5rem] flex flex-col gap-6">
-        {view !== 'discover' && <AutoAgentsBanner />}
+        <AutoAgentsBanner />
         {error && (
           <div className="flex items-center justify-between gap-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
             <span>{error}</span>
@@ -436,23 +435,24 @@ export default function App() {
 
         {view === 'discover' && (
           <>
-            <section className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-yellow-700 bg-yellow-50 border border-yellow-200 px-3 py-1.5 rounded-full">
+            <section className="relative overflow-hidden bg-gradient-to-br from-yellow-300 via-yellow-200 to-amber-100 border border-yellow-300 rounded-3xl px-6 py-10 sm:px-10 sm:py-14">
+              <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-yellow-400/30 blur-2xl" />
+              <div className="relative max-w-2xl">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-yellow-800 bg-white/60 px-3 py-1 rounded-full">
                     <Sparkles size={13} /> B2B Buyer & Lead Finder
                   </span>
-                  <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide px-3 py-1.5 rounded-full ${
-                    demoMode ? 'bg-slate-900 text-yellow-300' : 'bg-emerald-500 text-white'
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide px-3 py-1 rounded-full ${
+                    demoMode ? 'bg-gray-900 text-yellow-300' : 'bg-emerald-500 text-white'
                   }`}>
                     {demoMode ? <FlaskConical size={12} /> : <Radio size={12} />}
-                    {demoMode ? 'Demo data' : 'Live data'}
+                    {demoMode ? 'Demo Mode' : 'Live Mode'}
                   </span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-950">Global Buyer Search</h1>
-                <p className="text-sm text-slate-500 mt-1">Discover, qualify and connect with buyers for your published catalog.</p>
+                <h1 className="mt-4 text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-gray-900 leading-tight">
+                  Discover businesses, buyers, suppliers & opportunities worldwide.
+                </h1>
               </div>
-              <div className="text-right text-xs text-slate-400">{demoMode ? 'Seeded demo directory' : `Live results via ${settings?.search_provider ?? 'provider'}`}</div>
             </section>
 
             <div className="flex flex-wrap items-center gap-2 -mt-2">
@@ -471,10 +471,7 @@ export default function App() {
               loading={loading}
             />
 
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
-              <Filters filters={filters} onChange={setFilters} onSearch={runSearch} />
-              <AgentStatusPanel mode={mode} />
-            </div>
+            <Filters filters={filters} onChange={setFilters} onSearch={runSearch} />
 
             {!demoMode && liveError && (
               <div className="flex items-start justify-between gap-3 bg-amber-50 border border-amber-300 text-amber-800 text-sm rounded-xl px-4 py-3">
