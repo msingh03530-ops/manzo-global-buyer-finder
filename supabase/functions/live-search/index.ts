@@ -488,9 +488,28 @@ function classifySignals(results: NormalizedResult[], companyName: string): Sign
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
+
+  // Key status probe: reports ONLY whether server-side keys are present
+  // (booleans). Key values never leave the server. Used by the Settings
+  // tab to show what is already configured on the host (Vercel/Supabase).
+  if (req.method === "GET") {
+    const envKey = (name: string): boolean => {
+      try { return !!(Deno.env.get(name) ?? "").trim(); } catch { return false; }
+    };
+    return json({
+      keys: {
+        serper: envKey("SERPER_API_KEY"),
+        tavily: envKey("TAVILY_API_KEY"),
+        firecrawl: envKey("FIRECRAWL_API_KEY"),
+        apify: envKey("APIFY_API_KEY"),
+        resend: envKey("RESEND_API_KEY"),
+      },
+      redis: envKey("UPSTASH_REDIS_REST_URL") && envKey("UPSTASH_REDIS_REST_TOKEN"),
+    });
+  }
+
   try {
     if (req.method !== "POST") return json({ error: "Use POST" }, 405);
-
     const input = await req.json().catch(() => ({})) as {
       mode?: string;
       provider?: string;

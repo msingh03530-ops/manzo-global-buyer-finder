@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { X, Key, Globe, Trash2, AlertTriangle, ExternalLink, Loader2, Check } from 'lucide-react';
+import { X, Key, Globe, Trash2, AlertTriangle, ExternalLink, Loader2, Check, ShieldCheck } from 'lucide-react';
 import { getKV, setKV } from '@/lib/vault';
+import { supabase } from '@/lib/supabase';
 import {
   API_KEY_PROVIDERS, KEYLESS_PROVIDERS, MAPS_PROVIDERS,
   type AppSettings, type SearchProvider, type MapsProvider,
@@ -24,10 +25,18 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
   const [purgeConfirm, setPurgeConfirm] = useState(false);
   const [resendDraft, setResendDraft] = useState('');
   const [resendStatus, setResendStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [serverKeys, setServerKeys] = useState<Record<string, boolean> | null>(null);
 
   useEffect(() => {
     getKV<Record<string, string>>('api_keys')
       .then((stored) => { if (stored?.resend) setResendStatus('saved'); })
+      .catch(() => undefined);
+    // Server-side key presence only (true/false) — values stay on the server.
+    fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/live-search`, {
+      headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => { if (b?.keys) setServerKeys(b.keys as Record<string, boolean>); })
       .catch(() => undefined);
   }, []);
 
@@ -93,6 +102,28 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
         </div>
 
         <div className="px-5 py-4 overflow-y-auto flex-1 flex flex-col gap-5">
+          <section className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
+              <ShieldCheck size={13} /> Server key status (values never leave the server)
+            </div>
+            {serverKeys === null ? (
+              <p className="text-[11px] text-gray-400">Checking…</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(serverKeys).map(([name, present]) => (
+                  <span key={name} className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full ${
+                    present ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-400'
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${present ? 'bg-emerald-500' : 'bg-gray-300'}`} />
+                    {name}: {present ? 'set on server' : 'not set'}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="text-[11px] text-gray-400 mt-2">
+              Keys set in Vercel/Supabase environment work automatically — no browser key needed.
+            </p>
+          </section>
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Live Search Provider</h3>
             <div className="flex flex-col gap-2">
