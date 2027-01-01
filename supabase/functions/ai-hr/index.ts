@@ -16,6 +16,9 @@ const corsHeaders = {
 
 const DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1";
 const DEFAULT_MODEL = "nemotron-3.5-bolt-e4b";
+// Fast agentic backup slot — used only when the primary Bolt E4B call
+// is rate-limited or the upstream errors out.
+const DEFAULT_FALLBACK_MODEL = "nemotron-3.5-lightning-30b-a3b";
 const TIMEOUT_MS = 60000;
 
 interface HrReview {
@@ -43,8 +46,7 @@ function fallbackReview(): HrReview {
 function fallbackReason(reason: string): string {
   if (reason.includes("401") || reason.includes("403")) return "The HR model rejected the credentials (auth error). Check the API key in the server environment.";
   if (reason.includes("404")) return "The configured HR model was not found on the endpoint. Check the model id in the server environment.";
-  if (reason.includes("429")) return "The HR model is rate-limited right now. Try again shortly.";
-  if (reason.includes("timeout") || reason.includes("network")) return "The HR request timed out or the network failed. Try again shortly.";
+  if (reason.includes("429")) return "The HR model is rate-limited right now. Try again shortly.";  if (reason.includes("timeout") || reason.includes("network")) return "The HR request timed out or the network failed. Try again shortly.";
   if (reason.includes("no api key")) return "No HR API key is configured on the server. Set HR_API_KEY (or NVIDIA_API_KEY).";
   if (reason.includes("no model")) return "No HR model id is configured on the server. Set HR_MODEL (defaults to nemotron-3.5-bolt-e4b).";
   return "The AI HR agent is temporarily unavailable. Try again later.";
@@ -163,32 +165,47 @@ Return STRICT JSON only, no markdown, exact schema:
 
     const apiKey = Deno.env.get("HR_API_KEY") ?? Deno.env.get("NVIDIA_API_KEY") ?? "";
     const model = (Deno.env.get("HR_MODEL") ?? DEFAULT_MODEL).trim();
+    const fallbackModel = (Deno.env.get("HR_FALLBACK_MODEL") ?? DEFAULT_FALLBACK_MODEL).trim();
     const baseUrl = (Deno.env.get("HR_BASE_URL") ?? Deno.env.get("NVIDIA_BASE_URL") ?? DEFAULT_BASE_URL).replace(/\/$/, "");
 
     if (!apiKey) return respond({ review: fallbackReview(), reason: fallbackReason("no api key") });
     if (!model) return respond({ review: fallbackReview(), reason: fallbackReason("no model") });
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const callChat = async (modelId: string): Promise<Response> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      try {
+        return await fetch(`${baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: modelId,
+            messages: [{ role: "user", content: prompt }],
+            temperature: 0.2,
+            max_tokens: 1600,
+          }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      };
+    };
+
     let res: Response;
     try {
-      res = await fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: "user", content: prompt }],
-          temperature: 0.2,
-          max_tokens: 1600,
-        }),
-        signal: controller.signal,
-      });
+      res = await callChat(model);
+      // Rate-limited or upstream failure? Retry once on the backup slot model.
+      if (!res.ok && fallbackModel && fallbackModel !== model) {
+        res = await callChat(fallbackModel);
+      }
     } catch {
-      clearTimeout(timer);
-      return respond({ review: fallbackReview(), reason: fallbackReason("upstream timeout or network error") });
+      try {
+        if (!fallbackModel || fallbackModel === model) throw new Error("no fallback");
+        res = await callChat(fallbackModel);
+      } catch {
+        return respond({ review: fallbackReview(), reason: fallbackReason("upstream timeout or network error") });
+      }
     }
-    clearTimeout(timer);
-
     if (!res.ok) {
       return respond({ review: fallbackReview(), reason: fallbackReason(`upstream error ${res.status}`) });
     }

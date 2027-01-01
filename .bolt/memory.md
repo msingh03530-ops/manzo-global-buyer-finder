@@ -17,9 +17,9 @@
 ## Visual design & UX direction
 
 - **Canonical shell: left sidebar + top status bar** with Demo/Live toggle and "System Online" indicator; top nav tabs (Catalog, Estimates, CEO AI, CFO AI, AI HR, etc.).
-- **Jasoos Agent panel: resolved — lives in the sidebar** as a compact dark card below nav (above Settings), yellow bot icon, Active/Standby badge, last-run time, "Run Now" + "Turn On/Off" buttons, visible on all views (desktop sidebar; mobile menu possible later). The former right-side panel on Discover was removed; Discover filters now use full width. Open question about rebuilding the old right-panel variant is closed.
+- **Jasoos Agent panel: lives in the sidebar** as a compact dark card below nav (above Settings), yellow bot icon, Active/Standby badge, last-run time, "Run Now" + "Turn On/Off" buttons, visible on all views. Former right-side panel on Discover removed; Discover filters use full width.
 - Discover page has a **large yellow gradient hero** ("Discover businesses, buyers, suppliers & opportunities worldwide").
-- Auto AI Agents banner with Turn On/Off button appears across all views.
+- Auto AI Agents banner with Turn On/Off button across all views.
 - Catalog: categories with optional match keywords; products with name, auto-generated editable SKU, description, selling price, optional photo + internal purchase price; inline CRUD; starts empty, no demo seeds. SKU auto-prefix + random code, duplicate-checked, "Regenerate" click.
 - Photos: URL paste or ~400 KB upload; thumbnails in catalog, public pages, estimates. Purchase price lock icon (internal only).
 - Public product page `/p/<productId>`: photo, name, description, category, selling price only.
@@ -38,18 +38,19 @@
 - Tracked redirect `/r/<leadId>/<productId>?trk=<trackingNo>` logs clicks, renders clean product page; `/p/` fine in plain drafts.
 - Scope discipline: follow user's explicit sequencing; rebuild only what's asked. MOQ ₹2,500 / COD ₹100 advance reused verbatim.
 - FX policy: central pricing helper; unknown FX rate → HOLD with clear message, no guessed margins. PriceTag marks converted amounts; CFO panel shows only the document's currency.
-- **Search API keys are portable across hosts (Vercel/Supabase)**: `live-search` edge function reads `SERPER_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `APIFY_API_KEY` from server-side env with fallback chain; browser-saved keys (Settings) take priority. Keys never exposed to browser from server. Deployed.
-- **AI agents (NVIDIA free endpoint, vision-capable nemotron family), strictly advisory, on explicit user click only, default to clear-error/HOLD when unavailable — never fake success:**
+- **Search API keys are portable across hosts (Vercel/Supabase)**: `live-search` reads `SERPER_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `APIFY_API_KEY` server-side with fallback chain; browser-saved keys (Settings) take priority. Keys never exposed to browser from server. Deployed.
+- **AI agents (NVIDIA free endpoint, nemotron family), strictly advisory, on explicit user click only, default to clear-error/HOLD when unavailable — never fake success:**
   - CFO AI (risk gatekeeper): cross-checks catalog/MOQ/internal cost; FX mismatch or missing rate → at least HOLD.
-  - CEO AI (strategy), AI Manager (orchestration), AI HR (Nemotron 3.5 Bolt E4B, shipped): SOP drafting for 7-agent pipeline, prompt linting/versioning, agent QA/coaching, role checks, template + redaction hygiene. No data mutations or message sending.
+  - CEO AI (strategy), AI Manager (orchestration), AI HR (primary: Nemotron 3.5 Bolt E4B, shipped).
+  - **Model slots:** `nemotron-3.5-lightning-30b-a3b` = fast/agentic backup slot, deployed as rate-limit/upstream/timeout fallback in AI HR (single automatic retry on primary failure). Configurable via `HR_FALLBACK_MODEL` env. User's stated future uses for Lightning 30B: Agent 2 Lead Finder tagging, Agent 6 queue helpers, Bolt E4B rate-limit fallback (only the last is done).
 - No payment/refund/DB mutations from any AI agent; guardrails built into prompts.
 
 ## Open questions & assumptions
 
 - Missing/undeployed edge functions: `send-outreach`, `track-email`, `reply-webhook`, `ai-triage`; frontend knows endpoints. Click counts logged but no stats view.
-- No existing 7-agent pipeline yet — agents' SOPs reference it aspirationally; pipeline itself unbuilt.
+- No existing 7-agent pipeline yet — agents' SOPs reference it aspirationally; pipeline itself unbuilt. Lightning 30B's Lead Finder/queue-helper roles are pending until it exists.
 - NVIDIA endpoint is early-access/free tier; model versioning ("3.5") unverified. If CFO audit says "gatekeeper unavailable", check NVIDIA server key. FX known-rate coverage limited → unknown countries HOLD by design.
 - Cause of original file flattening unknown; watch for recurrence.
 - Catalog minimal (one product); B2B/B2C variant coverage depends on future entries.
-- Search key env vars must also be set on the host (Vercel/Supabase) at deploy time; untested live with real keys on Vercel yet.
+- Search key env vars must also be set on the host at deploy time; untested live with real keys on Vercel yet.
 - Jasoos Agent card sizing/placement in sidebar awaits user preview feedback; mobile-menu inclusion not yet done.
