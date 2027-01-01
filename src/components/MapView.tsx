@@ -21,7 +21,10 @@ export default function MapView({ leads, demoMode }: Props) {
     }).addTo(map);
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    const onResize = () => map.invalidateSize();
+    window.addEventListener('resize', onResize);
     return () => {
+      window.removeEventListener('resize', onResize);
       map.remove();
       mapRef.current = null;
     };
@@ -64,8 +67,8 @@ export default function MapView({ leads, demoMode }: Props) {
           Demo Mode — sample locations
         </span>
       )}
-      <div ref={containerRef} className="w-full h-[420px] z-0" />
-      <div className="px-4 py-2.5 bg-white border-t border-gray-100 text-xs text-gray-500 flex items-center justify-between">
+      <div ref={containerRef} className="w-full h-[260px] min-[420px]:h-[320px] sm:h-[360px] md:h-[420px] lg:h-[480px] z-0 touch-pan-y" />
+      <div className="px-3 sm:px-4 py-2.5 bg-white border-t border-gray-100 text-[11px] sm:text-xs text-gray-500 flex flex-wrap gap-x-3 gap-y-1 items-center justify-between">
         <span>OpenStreetMap · Leaflet map pins</span>
         <span>{pinned} of {leads.length} leads have exact locations</span>
       </div>
