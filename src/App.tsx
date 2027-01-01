@@ -464,7 +464,7 @@ export default function App() {
               </div>
             </div>
 
-            <Filters filters={filters} onChange={setFilters} onSearch={runSearch} />
+            <Filters filters={filters} onChange={setFilters} onSearch={runSearch} searching={liveSearching || loading} />
 
             <section className="relative overflow-hidden glass rounded-3xl p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">

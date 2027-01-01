@@ -1,4 +1,5 @@
-import { Search, MapPin, Building2, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { Search, MapPin, Building2, SlidersHorizontal, X, Loader2 } from 'lucide-react';
 
 export interface FilterState {
   product: string;
@@ -14,6 +15,7 @@ interface Props {
   filters: FilterState;
   onChange: (f: FilterState) => void;
   onSearch: () => void;
+  searching?: boolean;
 }
 
 const BUYER_TYPES = [
@@ -29,8 +31,23 @@ const BUYER_TYPES = [
   { value: 'normal customer', label: 'Normal Customers' },
 ];
 
-export default function Filters({ filters, onChange, onSearch }: Props) {
+export default function Filters({ filters, onChange, onSearch, searching = false }: Props) {
   const set = (patch: Partial<FilterState>) => onChange({ ...filters, ...patch });
+
+  // Debounced auto-search: fire 600ms after the user stops typing in any text box
+  const debounceRef = useRef<number | undefined>(undefined);
+  const prevTextRef = useRef({ product: filters.product, country: filters.country, city: filters.city });
+  const onSearchRef = useRef(onSearch);
+  onSearchRef.current = onSearch;
+
+  useEffect(() => {
+    const prev = prevTextRef.current;
+    if (prev.product === filters.product && prev.country === filters.country && prev.city === filters.city) return;
+    prevTextRef.current = { product: filters.product, country: filters.country, city: filters.city };
+    window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => onSearchRef.current(), 600);
+    return () => window.clearTimeout(debounceRef.current);
+  }, [filters.product, filters.country, filters.city]);
 
   return (
     <div className="glass rounded-2xl p-4 sm:p-5">
@@ -87,9 +104,11 @@ export default function Filters({ filters, onChange, onSearch }: Props) {
         </select>
         <button
           onClick={onSearch}
-          className="px-6 py-2.5 text-sm font-semibold text-gray-900 bg-yellow-400 hover:bg-yellow-300 active:scale-[0.98] rounded-xl transition-all shrink-0"
+          disabled={searching}
+          className="px-6 py-2.5 text-sm font-semibold text-gray-900 bg-yellow-400 hover:bg-yellow-300 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed rounded-xl transition-all shrink-0 flex items-center gap-2"
         >
-          Find Buyers
+          {searching && <Loader2 size={14} className="animate-spin" />}
+          {searching ? 'Searching…' : 'Find Buyers'}
         </button>
       </div>
 
