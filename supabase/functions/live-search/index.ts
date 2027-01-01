@@ -14,6 +14,46 @@ const corsHeaders = {
 const TIMEOUT_MS = 25000;
 const UA = "ManzoGlobalLeadFinder/1.0 (lead discovery tool)";
 
+// ---------- Redis cache (Upstash REST, optional) ----------
+// Activates only when UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+// are set in the server environment. Without them, every lookup is a miss
+// and the function behaves exactly as before (no cache, no errors).
+const REDIS_TTL_SECONDS = 60 * 60 * 24; // 24 hours
+
+function redisConfig(): { url: string; token: string } | null {
+  const url = (Deno.env.get("UPSTASH_REDIS_REST_URL") ?? "").trim().replace(/\/$/, "");
+  const token = (Deno.env.get("UPSTASH_REDIS_REST_TOKEN") ?? "").trim();
+  return url && token ? { url, token } : null;
+}
+
+async function cacheGet(key: string): Promise<string | null> {
+  const redis = redisConfig();
+  if (!redis) return null;
+  try {
+    const res = await timedFetch(`${redis.url}/get/${encodeURIComponent(key)}`, {
+      headers: { Authorization: `Bearer ${redis.token}` },
+    });
+    if (!res.ok) return null;
+    const body = await res.json() as { result?: string | null };
+    return typeof body.result === "string" ? body.result : null;
+  } catch {
+    return null;
+  }
+}
+
+async function cacheSet(key: string, value: unknown): Promise<void> {
+  const redis = redisConfig();
+  if (!redis) return;
+  try {
+    await timedFetch(
+      `${redis.url}/set/${encodeURIComponent(key)}/${encodeURIComponent(JSON.stringify(value))}?EX=${REDIS_TTL_SECONDS}`,
+      { method: "POST", headers: { Authorization: `Bearer ${redis.token}` } },
+    );
+  } catch {
+    // cache writes are best-effort
+  }
+}
+
 interface CatalogRow {
   id: string;
   name: string;
@@ -434,6 +474,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     if (!query) return json({ error: "Provide a search query" }, 400);
 
+    // Repeated identical searches (same mode + provider + query) are served
+    // from Redis for 24h when the cache is configured.
+    const cacheKey = `ls:${mode}:${provider}:${query.toLowerCase()}`;
+    const cachedRaw = await cacheGet(cacheKey);
+    if (cachedRaw) {
+      try {
+        const cached = JSON.parse(cachedRaw) as unknown;
+        if (mode === "signals" && Array.isArray((cached as { signals?: unknown }).signals)) {
+          return json({ signals: (cached as { signals: unknown }).signals, cached: true });
+        }
+        if (mode === "search" && Array.isArray((cached as { results?: unknown }).results)) {
+          return json({ results: (cached as { results: unknown }).results, cached: true });
+        }
+      } catch {
+        // corrupt entry — ignore and run the live search
+      }
+    }
+
     const admin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -478,7 +536,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (mode === "signals") {
-      return json({ signals: classifySignals(results, query) });
+      const signals = classifySignals(results, query);
+      if (signals.length > 0) await cacheSet(cacheKey, { signals });
+      return json({ signals });
     }
 
     // Score every result against the live catalog and attach coordinates
@@ -496,6 +556,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
       return r;
     }).map((r) => ({ ...r, match_score: scoreAgainstCatalog(r, catalogTerms) }));
+
+    if (geocoded.length > 0) await cacheSet(cacheKey, { results: geocoded });
 
     return json({ results: geocoded });
   } catch (err) {
