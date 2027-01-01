@@ -435,23 +435,33 @@ export default function App() {
 
         {view === 'discover' && (
           <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
+            <section className="relative overflow-hidden glass rounded-3xl px-6 py-8 sm:px-10 sm:py-12">
+              <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-yellow-300/30 blur-3xl" />
+              <div className="absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-sky-300/30 blur-3xl" />
+              <div className="relative max-w-2xl">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-yellow-800 bg-yellow-100 border border-yellow-200 px-3 py-1 rounded-full">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-yellow-800 bg-white/60 border border-white/70 px-3 py-1 rounded-full backdrop-blur-sm">
                     <Sparkles size={13} /> B2B Buyer & Lead Finder
                   </span>
-                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide px-3 py-1 rounded-full ${
-                    demoMode ? 'bg-gray-900 text-yellow-300' : 'bg-emerald-500 text-white'
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide px-3 py-1 rounded-full backdrop-blur-sm ${
+                    demoMode ? 'bg-gray-900/85 text-yellow-300' : 'bg-emerald-500/90 text-white'
                   }`}>
                     {demoMode ? <FlaskConical size={12} /> : <Radio size={12} />}
                     {demoMode ? 'Demo data' : 'Live data'}
                   </span>
                 </div>
-                <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">Global Buyer Search</h1>
-                <p className="text-sm text-gray-500 mt-1">Discover, qualify and connect with buyers for your published catalog.</p>
+                <h1 className="mt-4 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-gray-900 leading-tight">
+                  Discover businesses, buyers, suppliers &amp; opportunities worldwide.
+                </h1>
+                <p className="text-sm text-gray-600 mt-2">Discover, qualify and connect with buyers for your published catalog.</p>
               </div>
-              <span className="text-[11px] text-gray-400 max-w-xs text-right">
+            </section>
+
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Global Buyer Search</h2>
+              </div>
+              <span className="text-[11px] text-gray-500 max-w-xs text-right">
                 {demoMode
                   ? 'Showing seeded demo directory. Add API keys or use a keyless provider for real web results.'
                   : 'Live mode — results come from the web via the selected provider. Demo data is excluded.'}
