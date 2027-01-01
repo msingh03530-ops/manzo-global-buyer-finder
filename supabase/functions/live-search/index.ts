@@ -14,6 +14,52 @@ const corsHeaders = {
 const TIMEOUT_MS = 25000;
 const UA = "ManzoGlobalLeadFinder/1.0 (lead discovery tool)";
 
+// ---------- Rate limiting ----------
+// Simple per-client token bucket backed by the same store as the cache
+// (Redis when configured, in-memory otherwise). Caps abuse of the free
+// providers; limits are generous enough that normal use never notices.
+const RATE_LIMIT_MAX = 30; // requests...
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // ...per minute per client
+
+const memRateBuckets = new Map<string, { count: number; windowStart: number }>();
+
+async function rateLimitCheck(clientId: string): Promise<boolean> {
+  const now = Date.now();
+  const key = `rl:${clientId}`;
+  const redis = redisConfig();
+  if (redis) {
+    try {
+      // Atomic counter with an expiry on first increment
+      const countRes = await timedFetch(
+        `${redis.url}/incr/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${redis.token}` } },
+      );
+      const countBody = countRes.ok ? await countRes.json() as { result?: string | number } : null;
+      const count = Number(countBody?.result ?? 0);
+      if (count === 1) {
+        await timedFetch(
+          `${redis.url}/pexpire/${encodeURIComponent(key)}/${RATE_LIMIT_WINDOW_MS}`,
+          { headers: { Authorization: `Bearer ${redis.token}` } },
+        );
+      }
+      return count <= RATE_LIMIT_MAX;
+    } catch {
+      // fall through to the in-memory bucket
+    }
+  }
+  const mem = memRateBuckets.get(clientId);
+  if (!mem || now - mem.windowStart >= RATE_LIMIT_WINDOW_MS) {
+    memRateBuckets.set(clientId, { count: 1, windowStart: now });
+    return true;
+  }
+  mem.count += 1;
+  return mem.count <= RATE_LIMIT_MAX;
+}
+
+function clientIpOf(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for") ?? "";
+  return fwd.split(",")[0].trim() || "unknown";
+}
+
 // ---------- Redis cache (Upstash REST, optional) ----------
 // Activates only when UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
 // are set in the server environment. Without them, every lookup is a miss
@@ -509,6 +555,19 @@ function classifySignals(results: NormalizedResult[], companyName: string): Sign
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
 
+  try {
+    if (req.method !== "GET" && req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+    // Rate limit: per-client token bucket. The GET status probe shares the
+    // same budget as searches — both hit free third-party infrastructure.
+    const clientId = clientIpOf(req);
+    if (!(await rateLimitCheck(clientId))) {
+      return json({ error: "Too many requests — wait a minute and try again." }, 429);
+    }
+  } catch {
+    // rate limiting is best-effort; never block a valid request on its failure
+  }
+
   // Key status probe: reports ONLY whether server-side keys are present
   // (booleans). Key values never leave the server. Used by the Settings
   // tab to show what is already configured on the host (Vercel/Supabase).
@@ -529,7 +588,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   try {
-    if (req.method !== "POST") return json({ error: "Use POST" }, 405);
     const input = await req.json().catch(() => ({})) as {
       mode?: string;
       provider?: string;
@@ -586,17 +644,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       ...catalog.products.flatMap((p) => tokens(`${p.name} ${p.description}`)),
     ];
 
-    // Circuit breaker: if this provider keeps failing, fail fast with a
-    // clear message instead of burning the full timeout on every attempt.
-    const circuit = await readCircuit(provider);
-    if (circuitIsOpen(circuit)) {
-      const secs = Math.max(1, Math.ceil((CB_COOLDOWN_MS - (Date.now() - circuit.openedAt)) / 1000));
-      return json({
-        error: `${provider} is temporarily paused after repeated failures. Try again in ${secs}s or pick another provider in Settings.`,
-        circuit_open: true,
-      }, 200);
-    }
-
     // Route the search to the chosen provider. Nominatim as a "search"
     // provider answers with geocoded place results (used by the app for
     // map pins and free lookups).
@@ -625,10 +672,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
         default: results = await searchDuckDuckGo(query);
       }
       await recordProviderSuccess(provider);
-    } catch (err) {
+    } catch {
       await recordProviderFailure(provider);
-      const msg = err instanceof Error ? err.message : "search provider failed";
-      return json({ error: `Search provider failed: ${msg}` }, 200);
+      return json({ error: `The ${provider} search provider did not respond. Try again shortly or pick another provider in Settings.` }, 200);
     }
 
     if (mode === "signals") {
@@ -656,8 +702,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (geocoded.length > 0) await cacheSet(cacheKey, { results: geocoded });
 
     return json({ results: geocoded });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "live search failed";
-    return json({ error: message }, 500);
+  } catch {
+    return json({ error: "Live search failed. Please try again in a moment." }, 500);
   }
 });

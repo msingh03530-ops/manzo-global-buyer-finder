@@ -187,7 +187,7 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
                   </button>
                 </div>
                 <p className="text-[11px] text-gray-400 mt-2">
-                  Stored securely server-side. Never exposed in the browser or mixed into demo data.
+                  Saved in your own browser vault only — it never leaves your device except when passed straight to the search provider. Server keys (set in Supabase/Vercel) are the safer option.
                 </p>
                 {keyStatus[p.value] === 'error' && (
                   <p className="text-[11px] text-red-500 mt-1">Could not save the key. Try again.</p>
@@ -248,7 +248,7 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
                 </button>
               </div>
               <p className="text-[11px] text-gray-400 mt-2">
-                Without a key, approved emails open as mailto: in your own mail app. With a key, approved emails are delivered by Resend. WhatsApp always opens directly.
+                Saved in your own browser vault only. For the most secure setup, keep RESEND_API_KEY on the server (Supabase/Vercel) instead — then no key ever touches the browser.
               </p>
               {resendStatus === 'saved' && <p className="text-[11px] text-emerald-600 mt-1">Key saved.</p>}
               {resendStatus === 'error' && <p className="text-[11px] text-red-500 mt-1">Could not save the key. Try again.</p>}
