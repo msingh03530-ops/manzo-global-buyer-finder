@@ -1,8 +1,9 @@
 // Opt-in switch for automatic AI agent runs. Default OFF — turning it on
-// kicks an immediate run, after which each agent refreshes every 6 hours.
+// kicks an immediate run, after which each agent refreshes on its own.
 
+import { useEffect, useState } from 'react';
 import { Bot, Loader2, RefreshCw } from 'lucide-react';
-import { AGENT_INTERVAL_MS, useAgentAuto, type AgentId } from '@/lib/agentAuto';
+import { useAgentAuto, type AgentId } from '@/lib/agentAuto';
 
 const LABELS: Record<AgentId, string> = {
   ceo: 'CEO',
@@ -23,20 +24,43 @@ export default function AutoAgentsBanner() {
   const { settings, toggle } = useAgentAuto();
   const on = settings?.auto_run ?? false;
   const lastRun = settings?.last_run ?? {};
+  const [scanning, setScanning] = useState(false);
+  const [scanTick, setScanTick] = useState(0);
+
+  // Refresh the "last run" labels right after a scan completes
+  useEffect(() => {
+    if (!scanning) setScanTick((n) => n + 1);
+  }, [scanning]);
+
+  useEffect(() => {
+    const onScanned = () => setScanning(false);
+    window.addEventListener('manzo:agents-scanned', onScanned);
+    return () => window.removeEventListener('manzo:agents-scanned', onScanned);
+  }, []);
+
+  const runScanNow = () => {
+    if (scanning) return;
+    setScanning(true);
+    window.dispatchEvent(new Event('manzo:agents-run-now'));
+    // Safety: never stay stuck if the event got lost
+    window.setTimeout(() => setScanning(false), 120000);
+  };
 
   return (
     <div className={`flex flex-wrap items-center gap-3 glass rounded-2xl px-4 py-3 ${
       on ? 'ring-1 ring-emerald-200' : ''
     }`}>
       <span className={`flex items-center justify-center w-8 h-8 rounded-xl shrink-0 ${on ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
-        <Bot size={16} />
+        {scanning ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1" data-scan-tick={scanTick}>
         <p className="text-sm font-semibold text-gray-900">
-          Auto AI Agents {on ? 'ON' : 'OFF'}
+          {scanning ? 'Agents scanning…' : `Auto AI Agents ${on ? 'ON' : 'OFF'}`}
         </p>
         <p className="text-xs text-gray-500 mt-0.5">
-          {on ? (
+          {scanning ? (
+            'CEO, CFO, Manager & HR are reviewing your pipeline right now.'
+          ) : on ? (
             <>
               CEO, CFO, Manager &amp; HR agents are reviewing your pipeline automatically.
               {Object.entries(lastRun).some(([, t]) => t) && (
@@ -54,10 +78,12 @@ export default function AutoAgentsBanner() {
         </p>
       </div>
       <button
-        onClick={() => window.dispatchEvent(new Event('manzo:agents-run-now'))}
-        className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full transition-all active:scale-[0.98] backdrop-blur-sm text-gray-900 bg-yellow-400 hover:bg-yellow-300 shadow-sm"
+        onClick={runScanNow}
+        disabled={scanning}
+        className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full transition-all active:scale-[0.98] backdrop-blur-sm text-gray-900 bg-yellow-400 hover:bg-yellow-300 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        <RefreshCw size={12} /> Run Scan Now
+        {scanning ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+        {scanning ? 'Scanning…' : 'Run Scan Now'}
       </button>
       <button
         onClick={() => {
@@ -72,7 +98,6 @@ export default function AutoAgentsBanner() {
             : 'text-white bg-emerald-600/90 hover:bg-emerald-500 shadow-sm'
         }`}
       >
-        <Loader2 size={0} className="hidden" />
         {on ? 'Turn Off' : 'Turn On'}
       </button>
     </div>

@@ -1,8 +1,9 @@
 // Invisible background runner: checks the vault every 10 minutes and runs
 // each advisory agent that is due (at most once per 6 hours). Listens for
-// the "manzo:agents-run-now" event so toggling auto mode on kicks a run
-// immediately. Every failure is swallowed — agents always fall back to
-// their last cached result, never fake success.
+// the "manzo:agents-run-now" event — fired by the Run Scan Now buttons —
+// which forces an immediate scan of every agent, bypassing the auto_run
+// switch and the 6-hour interval. Every failure is swallowed — agents
+// always fall back to their last cached result, never fake success.
 
 import { useEffect } from 'react';
 import { AGENT_INTERVAL_MS, loadAgentSettings, runAgent, type AgentId } from '@/lib/agentAuto';
@@ -30,7 +31,19 @@ export default function AgentAutoRunner() {
         // best-effort background work
       }
     };
-    const onRunNow = () => { void runDue(); };
+
+    const runNow = async () => {
+      for (const agent of AGENTS) {
+        try {
+          await runAgent(agent);
+        } catch {
+          // keep the previous cached result
+        }
+      }
+      window.dispatchEvent(new Event('manzo:agents-scanned'));
+    };
+
+    const onRunNow = () => { void runNow(); };
     window.addEventListener('manzo:agents-run-now', onRunNow);
     void runDue();
     const timer = window.setInterval(runDue, CHECK_MS);
