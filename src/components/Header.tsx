@@ -57,7 +57,7 @@ export default function Header({ view, onViewChange, savedCount, outreachCount, 
 
   return (
     <>
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-50 w-60 flex-col border-r border-slate-200 bg-white px-3 py-5">
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-50 w-60 flex-col glass px-3 py-5 rounded-none border-0 border-r border-white/60">
         <button onClick={() => navigate('discover')} className="flex items-center gap-3 px-3 pb-6 text-left">
           <span className="flex items-center justify-center w-11 h-11 rounded-2xl bg-slate-950 text-yellow-300 shadow-sm">
             <Globe2 size={26} />
@@ -97,7 +97,7 @@ export default function Header({ view, onViewChange, savedCount, outreachCount, 
         </div>
       </aside>
 
-      <header className="fixed top-0 right-0 left-0 lg:left-60 z-40 h-16 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+      <header className="glass-strong fixed top-0 right-0 left-0 lg:left-60 z-40 h-16 rounded-none border-0 border-b border-white/60">
         <div className="h-full px-4 sm:px-6 flex items-center gap-3">
           <button onClick={() => setMobileOpen((v) => !v)} className="lg:hidden flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 text-slate-600" aria-label="Open menu">
             {mobileOpen ? <X size={18} /> : <Menu size={18} />}
@@ -119,7 +119,7 @@ export default function Header({ view, onViewChange, savedCount, outreachCount, 
       </header>
 
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-white pt-20 px-4 overflow-y-auto">
+        <div className="lg:hidden fixed inset-0 z-50 glass-strong pt-20 px-4 overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <span className="text-sm font-black tracking-wide text-slate-950">MANZO GLOBAL ENTERPRISE</span>
             <button onClick={() => setMobileOpen(false)} className="p-2 rounded-lg bg-slate-100"><X size={18} /></button>

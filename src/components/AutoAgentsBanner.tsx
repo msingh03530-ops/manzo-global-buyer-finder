@@ -25,8 +25,8 @@ export default function AutoAgentsBanner() {
   const lastRun = settings?.last_run ?? {};
 
   return (
-    <div className={`flex flex-wrap items-center gap-3 border rounded-2xl px-4 py-3 shadow-sm ${
-      on ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'
+    <div className={`flex flex-wrap items-center gap-3 glass rounded-2xl px-4 py-3 ${
+      on ? 'ring-1 ring-emerald-200' : ''
     }`}>
       <span className={`flex items-center justify-center w-8 h-8 rounded-xl shrink-0 ${on ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
         <Bot size={16} />
@@ -60,10 +60,10 @@ export default function AutoAgentsBanner() {
             if (!on) window.dispatchEvent(new Event('manzo:agents-run-now'));
           })();
         }}
-        className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full transition-all active:scale-[0.98] ${
+        className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full transition-all active:scale-[0.98] backdrop-blur-sm ${
           on
-            ? 'text-gray-700 bg-white border border-gray-200 hover:border-red-300 hover:text-red-600'
-            : 'text-white bg-emerald-600 hover:bg-emerald-500'
+            ? 'text-gray-700 bg-white/70 border border-white/70 hover:bg-white hover:text-red-600 shadow-sm'
+            : 'text-white bg-emerald-600/90 hover:bg-emerald-500 shadow-sm'
         }`}
       >
         <Loader2 size={0} className="hidden" />

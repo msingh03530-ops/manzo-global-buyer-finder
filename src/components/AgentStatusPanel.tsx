@@ -17,7 +17,7 @@ export default function AgentStatusPanel() {
   const runNow = () => window.dispatchEvent(new Event('manzo:agents-run-now'));
 
   return (
-    <div className="rounded-2xl bg-slate-950 text-white p-3.5 flex flex-col gap-3">
+    <div className="rounded-2xl glass-dark text-white p-3.5 flex flex-col gap-3">
       <div className="flex items-center gap-2.5">
         <span className="flex items-center justify-center w-8 h-8 rounded-xl bg-yellow-400 text-slate-950 shrink-0"><Bot size={17} /></span>
         <div className="min-w-0">

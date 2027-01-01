@@ -411,7 +411,7 @@ export default function App() {
   const modeIsUsable = true; // server-side env keys make browser keys optional
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] text-slate-900">
+    <div className="min-h-screen bg-gradient-to-br from-sky-100 via-slate-50 to-amber-50 text-slate-900">
       <Header
         view={view}
         onViewChange={setView}

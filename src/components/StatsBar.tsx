@@ -19,7 +19,7 @@ export default function StatsBar({ totalCompanies, resultCount, savedCount, sear
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {stats.map((s) => (
-        <div key={s.label} className="bg-white border border-gray-200 rounded-2xl p-4 flex items-center gap-3 shadow-sm">
+        <div key={s.label} className="glass rounded-2xl p-4 flex items-center gap-3">
           <span className={`flex items-center justify-center w-10 h-10 rounded-xl shrink-0 ${s.accent}`}>
             <s.icon size={18} />
           </span>
