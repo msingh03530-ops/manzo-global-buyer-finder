@@ -466,6 +466,24 @@ export default function App() {
 
             <Filters filters={filters} onChange={setFilters} onSearch={runSearch} />
 
+            <section className="relative overflow-hidden glass rounded-3xl p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight text-gray-900">Global Buyer Map</h2>
+                <span className="text-[11px] text-gray-500">OpenStreetMap — worldwide leads with locations</span>
+              </div>
+              <MapView
+                leads={visibleResults.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                  lat: 'lat' in c ? ((c as unknown as { lat?: number | null }).lat ?? null) : null,
+                  lon: 'lon' in c ? ((c as unknown as { lon?: number | null }).lon ?? null) : null,
+                  address: c.address,
+                  business_type: c.business_type,
+                }))}
+                demoMode={demoMode}
+              />
+            </section>
+
             <StatsBar
               totalCompanies={demoMode ? companies.length : liveLeads.length}
               resultCount={visibleResults.length}
