@@ -336,13 +336,14 @@ export default function App() {
       created_at: new Date().toISOString(),
       company,
     };
+    // Optimistic: show the lead as saved immediately; roll back if the vault write fails.
+    setLeads((prev) => [lead as unknown as SavedLead, ...prev]);
     try {
       await putLead(lead);
     } catch {
+      setLeads((prev) => prev.filter((l) => l.id !== lead.id));
       setError('Could not save this lead to your vault. Please try again.');
-      return;
     }
-    setLeads((prev) => [lead as unknown as SavedLead, ...prev]);
   }, []);
 
   const removeLead = useCallback(async (leadId: string) => {

@@ -28,6 +28,7 @@
 - Country-aware currency: resolved from company country everywhere; "converted" badge for legacy-currency leads; unknown-currency countries never fall back to ₹ and get no demo prices.
 - CFO AI panel: up to 4 image links + details/question, "Run Risk Audit"; verdict CLEAR / HOLD / ESCALATE TO FOUNDER.
 - AI HR tab: optional inputs, "Run HR Review"; outputs SOP/policy drafts, prompt lint (drift, tone, internal-term leaks like purchase price/"Kachha Bill"), agent coaching, role checks, clean templates with copy button.
+- **Optimistic UI pattern:** actions update the UI instantly; persistence happens in background. `saveLead` made optimistic (card shows "Saved" immediately, vault write async, rollback + error on failure). Status change, notes, remove-lead, and search-button loading states were already optimistic and kept. On rollback, no fake data remains visible.
 
 ## Decisions, constraints & rationale
 
@@ -42,13 +43,13 @@
 - **AI agents (NVIDIA free endpoint, nemotron family), strictly advisory, on explicit user click only, default to clear-error/HOLD when unavailable — never fake success:**
   - CFO AI (risk gatekeeper): cross-checks catalog/MOQ/internal cost; FX mismatch or missing rate → at least HOLD.
   - CEO AI (strategy), AI Manager (orchestration), AI HR (primary: Nemotron 3.5 Bolt E4B, shipped).
-  - **Model slots:** `nemotron-3.5-lightning-30b-a3b` = fast/agentic backup slot, deployed as rate-limit/upstream/timeout fallback in AI HR (single automatic retry on primary failure). Configurable via `HR_FALLBACK_MODEL` env. User's stated future uses for Lightning 30B: Agent 2 Lead Finder tagging, Agent 6 queue helpers, Bolt E4B rate-limit fallback (only the last is done).
+  - **Model slots:** `nemotron-3.5-lightning-30b-a3b` = fast/agentic backup slot, deployed as rate-limit/upstream/timeout fallback in AI HR (single automatic retry on primary failure). Configurable via `HR_FALLBACK_MODEL` env. Future uses planned: Agent 2 Lead Finder tagging, Agent 6 queue helpers (pipeline unbuilt).
 - No payment/refund/DB mutations from any AI agent; guardrails built into prompts.
 
 ## Open questions & assumptions
 
 - Missing/undeployed edge functions: `send-outreach`, `track-email`, `reply-webhook`, `ai-triage`; frontend knows endpoints. Click counts logged but no stats view.
-- No existing 7-agent pipeline yet — agents' SOPs reference it aspirationally; pipeline itself unbuilt. Lightning 30B's Lead Finder/queue-helper roles are pending until it exists.
+- No existing 7-agent pipeline yet — agents' SOPs reference it aspirationally; pipeline itself unbuilt. Lightning 30B's Lead Finder/queue-helper roles pending until it exists.
 - NVIDIA endpoint is early-access/free tier; model versioning ("3.5") unverified. If CFO audit says "gatekeeper unavailable", check NVIDIA server key. FX known-rate coverage limited → unknown countries HOLD by design.
 - Cause of original file flattening unknown; watch for recurrence.
 - Catalog minimal (one product); B2B/B2C variant coverage depends on future entries.
