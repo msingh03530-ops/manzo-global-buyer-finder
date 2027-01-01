@@ -110,11 +110,11 @@ export default function ProductCatalog() {
         const payload = { name, keywords: draft.keywords.trim() };
         if (draft.id) {
           const { error: err } = await supabaseUpdateCategory(draft.id, payload);
-          if (err) throw new Error(err.message);
+          if (err) throw new Error('Could not save this category. Please try again.');
           setCategories((prev) => prev.map((c) => (c.id === draft.id ? { ...c, ...payload } : c)));
         } else {
           const { data, error: err } = await supabaseInsertCategory(payload);
-          if (err) throw new Error(err.message);
+          if (err) throw new Error('Could not create this category. Please try again.');
           if (data) setCategories((prev) => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)));
         }
       } else {
@@ -174,11 +174,11 @@ export default function ProductCatalog() {
         };
         if (draft.id) {
           const { error: err } = await supabaseUpdateProduct(draft.id, payload);
-          if (err) throw new Error(err.message);
+          if (err) throw new Error('Could not save this product. Please try again.');
           setProducts((prev) => prev.map((p) => (p.id === draft.id ? { ...p, ...payload } : p)));
         } else {
           const { data, error: err } = await supabaseInsertProduct(payload);
-          if (err) throw new Error(err.message);
+          if (err) throw new Error('Could not create this product. Please try again.');
           if (data) setProducts((prev) => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)));
         }
       }
