@@ -19,7 +19,6 @@ export interface AgentAutoSettings {
 }
 
 const SETTINGS_KEY = 'agent_auto_settings';
-export const AGENT_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 export async function loadAgentSettings(): Promise<AgentAutoSettings> {
   const stored = await getKV<AgentAutoSettings>(SETTINGS_KEY);

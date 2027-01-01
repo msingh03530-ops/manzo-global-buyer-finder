@@ -1,5 +1,5 @@
 import { Bot, Clock3, Zap } from 'lucide-react';
-import { AGENT_INTERVAL_MS, useAgentAuto } from '@/lib/agentAuto';
+import { useAgentAuto } from '@/lib/agentAuto';
 
 function formatLastRun(timestamp: number | undefined): string {
   if (!timestamp) return 'Not run yet';
@@ -23,7 +23,7 @@ export default function AgentStatusPanel() {
         <div className="min-w-0">
           <p className="text-[13px] font-bold leading-tight">Jasoos Agent</p>
           <p className="text-[10px] text-slate-400 leading-tight">
-            {enabled ? `Auto every ${AGENT_INTERVAL_MS / 3600000}h` : 'Manual only'}
+            {enabled ? 'Auto scanning on' : 'Manual only'}
           </p>
         </div>
         <span className={`ml-auto inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 ${enabled ? 'bg-emerald-500 text-white' : 'bg-slate-700 text-slate-300'}`}>
