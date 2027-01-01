@@ -16,7 +16,10 @@
 
 ## Visual design & UX direction
 
-- Tailwind; top nav tabs (Catalog, Estimates, CEO AI, CFO AI, AI HR, etc.).
+- **UI shell (current, restored version): left sidebar + top status bar** with Demo/Live toggle and "System Online" indicator; top nav tabs (Catalog, Estimates, CEO AI, CFO AI, AI HR, etc.). Sidebar/status-bar shell is the canonical layout after the restore.
+- Discover page has a **large yellow gradient hero** ("Discover businesses, buyers, suppliers & opportunities worldwide").
+- **Auto AI Agents banner with Turn On/Off button appears across all views.**
+- An alternate (newer, unrestored) shell variant existed with a compact "Global Buyer Search" header and a right-side **"Jasoos Agent" panel**; it was lost in the restore and is pending user decision on whether to rebuild.
 - Catalog: categories with optional match keywords; products with name, auto-generated editable SKU, description, selling price, optional photo + internal purchase price; inline CRUD; starts empty, no demo seeds. SKU auto-prefix + random code, duplicate-checked, "Regenerate" click.
 - Photos: URL paste or ~400 KB upload; thumbnails in catalog, public pages, estimates. Purchase price lock icon (internal only).
 - Public product page `/p/<productId>`: photo, name, description, category, selling price only.
@@ -24,27 +27,29 @@
 - Unmatched leads: amber banner in pitch modal + "Re-draft from the latest catalog" link.
 - Country-aware currency: resolved from company country everywhere; "converted" badge for legacy-currency leads; unknown-currency countries never fall back to ₹ and get no demo prices.
 - CFO AI panel: up to 4 image links + details/question, "Run Risk Audit"; verdict CLEAR / HOLD / ESCALATE TO FOUNDER.
-- AI HR tab: optional inputs, "Run HR Review"; outputs SOP/policy drafts, prompt lint (drift, tone, internal-term leaks like purchase price/"Kachha Bill"), agent coaching with retry rules, role/capability checks, clean templates with copy button.
+- AI HR tab: optional inputs, "Run HR Review"; outputs SOP/policy drafts, prompt lint (drift, tone, internal-term leaks like purchase price/"Kachha Bill"), agent coaching, role checks, clean templates with copy button.
 
 ## Decisions, constraints & rationale
 
 - Layout: screens `src/components/`, helpers `src/lib/`, types `src/`, edge functions in Supabase folder, migrations for DB; aliases `@/...` → `src/`. Root `index.ts` is an edge function; restore `src/` layout if flattened.
-- After structural changes: verify build, typecheck, redeploy edge functions. All 14 migrations applied with RLS; `vision-extract` and catalog-driven `live-search` deployed (also powers signal scans); service-role grant added.
+- After structural changes or version restores: verify build, typecheck, redeploy edge functions; watch for regressions reintroduced by the restore. All 14 migrations applied with RLS; `vision-extract` and catalog-driven `live-search` deployed (also powers signal scans); service-role grant added.
+- Known restore-reintroduced bug: Outreach badge counting used `queueCount` before definition (potential crash); user approved fixing it post-restore.
 - Catalog in Supabase DB only; unique public link + SKU per product. No hardcoded demo data (currently one "Charger" product).
 - Tracked redirect `/r/<leadId>/<productId>?trk=<trackingNo>` logs clicks, renders clean product page; `/p/` fine in plain drafts.
 - Scope discipline: follow user's explicit sequencing; rebuild only what's asked. MOQ ₹2,500 / COD ₹100 advance reused verbatim.
 - FX policy: central pricing helper; unknown FX rate → HOLD with clear message, no guessed margins. PriceTag marks converted amounts; CFO panel shows only the document's currency.
-- **Search API keys are portable across hosts (Vercel/Supabase)**: `live-search` edge function reads `SERPER_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `APIFY_API_KEY` from server-side env with fallback chain. Client-side "key required" gating removed — search runs if server env has a key. Browser-saved keys (Settings) still work and take priority. Keys never exposed to browser from server. Deployed.
-- **AI agents (NVIDIA free endpoint, vision-capable nemotron model family), all strictly advisory, on explicit user click only, default to clear-error/HOLD when unavailable — never fake success:**
-  - CFO AI (risk gatekeeper): reads printed values, cross-checks catalog/MOQ/internal cost; FX mismatch or missing rate → at least HOLD.
-  - CEO AI (strategy), AI Manager (orchestration), AI HR (Nemotron 3.5 Bolt E4B, shipped): SOP/policy drafting for 7-agent pipeline, prompt linting/versioning, agent QA/coaching, role/capability checks, template + redaction hygiene. No data mutations or message sending.
+- **Search API keys are portable across hosts (Vercel/Supabase)**: `live-search` edge function reads `SERPER_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `APIFY_API_KEY` from server-side env with fallback chain; browser-saved keys (Settings) take priority. Keys never exposed to browser from server. Deployed.
+- **AI agents (NVIDIA free endpoint, vision-capable nemotron family), strictly advisory, on explicit user click only, default to clear-error/HOLD when unavailable — never fake success:**
+  - CFO AI (risk gatekeeper): cross-checks catalog/MOQ/internal cost; FX mismatch or missing rate → at least HOLD.
+  - CEO AI (strategy), AI Manager (orchestration), AI HR (Nemotron 3.5 Bolt E4B, shipped): SOP drafting for 7-agent pipeline, prompt linting/versioning, agent QA/coaching, role checks, template + redaction hygiene. No data mutations or message sending.
 - No payment/refund/DB mutations from any AI agent; guardrails built into prompts.
 
 ## Open questions & assumptions
 
+- Awaiting user decision: rebuild the lost "Jasoos Agent" right panel + compact "Global Buyer Search" header, or keep the restored sidebar shell (bug fix only).
 - Missing/undeployed edge functions: `send-outreach`, `track-email`, `reply-webhook`, `ai-triage`; frontend knows endpoints. Click counts logged but no stats view.
 - No existing 7-agent pipeline yet — agents' SOPs reference it aspirationally; pipeline itself unbuilt.
-- NVIDIA endpoint is early-access/free tier; model versioning ("3.5") unverified. If CFO audit says "gatekeeper unavailable", check NVIDIA server key. FX known-rate table coverage limited → unknown countries HOLD by design.
+- NVIDIA endpoint is early-access/free tier; model versioning ("3.5") unverified. If CFO audit says "gatekeeper unavailable", check NVIDIA server key. FX known-rate coverage limited → unknown countries HOLD by design.
 - Cause of original file flattening unknown; watch for recurrence.
 - Catalog minimal (one product); B2B/B2C variant coverage depends on future entries.
 - Search key env vars must also be set on the host (Vercel/Supabase) at deploy time; untested live with real keys on Vercel yet.
