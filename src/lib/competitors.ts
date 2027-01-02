@@ -32,12 +32,12 @@ export interface CompetitorSnapshot {
   created_at: string;
 }
 
-export async function scanCompetitors(companyName: string, industry: string, country: string, providerKey: string | null): Promise<CompetitorItem[]> {
+export async function scanCompetitors(companyName: string, industry: string, country: string): Promise<CompetitorItem[]> {
   const parts = [companyName, industry, country].filter(Boolean).join(' ');
   const res = await fetch(FN_URL, {
     method: 'POST',
     headers: FN_HEADERS,
-    body: JSON.stringify({ mode: 'competitors', query: parts, apiKey: providerKey }),
+    body: JSON.stringify({ mode: 'competitors', query: parts }),
   });
   const body = await res.json().catch(() => ({}) as { competitors?: CompetitorItem[]; error?: string });
   if (!res.ok || body.error) throw new Error(body.error || `Competitor scan failed (${res.status})`);

@@ -1,6 +1,6 @@
 // Outreach Agent client: human-approval queue + unsubscribe registry.
 // Nothing is ever sent without an explicit Approve click. Email sends go
-// through the send-outreach edge function (Resend, key from the vault);
+// through the send-outreach edge function (Resend, server environment key);
 // WhatsApp items open wa.me with a pre-filled message.
 
 import { supabase } from '@/lib/supabase';
@@ -98,13 +98,11 @@ export async function updateQueueItem(id: string, patch: {
 // Sends an approved email via Resend through the edge function.
 export async function sendApprovedEmail(input: {
   queueId: string;
-  resendKey: string | null;
-  fromEmail: string;
 }): Promise<{ sent: true; resendId: string }> {
   const res = await fetch(`${FN_URL}/send-outreach`, {
     method: 'POST',
     headers: FN_HEADERS,
-    body: JSON.stringify({ queueId: input.queueId, resendKey: input.resendKey, fromEmail: input.fromEmail }),
+    body: JSON.stringify({ queueId: input.queueId }),
   });
   const body = await res.json().catch(() => ({}) as { sent?: boolean; resendId?: string; error?: string });
   if (!res.ok || body.error) throw new Error(body.error || `Send failed (${res.status})`);

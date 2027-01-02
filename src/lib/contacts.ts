@@ -58,7 +58,6 @@ export async function enrichCompanyContacts(input: {
   country: string;
   knownEmail: string;
   knownPhone: string;
-  providerKey: string | null;
 }): Promise<ContactEnrichment> {
   const res = await fetch(`${FN_URL}/live-search`, {
     method: 'POST',
@@ -71,7 +70,6 @@ export async function enrichCompanyContacts(input: {
       country: input.country,
       knownEmail: input.knownEmail,
       knownPhone: input.knownPhone,
-      apiKey: input.providerKey,
     }),
   });
   const body = await res.json().catch(() => ({}) as { enrichment?: ContactEnrichment; error?: string });

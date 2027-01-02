@@ -45,11 +45,11 @@ export interface TrackingInfo {
   last_event_at: string;
 }
 
-export async function scanCompanySignals(companyName: string, providerKey: string | null): Promise<ScanSignal[]> {
+export async function scanCompanySignals(companyName: string): Promise<ScanSignal[]> {
   const res = await fetch(`${FN_URL}/live-search`, {
     method: 'POST',
     headers: FN_HEADERS,
-    body: JSON.stringify({ mode: 'signals', query: companyName, apiKey: providerKey }),
+    body: JSON.stringify({ mode: 'signals', query: companyName }),
   });
   const body = await res.json().catch(() => ({}) as { signals?: ScanSignal[]; error?: string });
   if (!res.ok || body.error) throw new Error(body.error || `Signal scan failed (${res.status})`);
