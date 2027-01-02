@@ -3,11 +3,8 @@
 
 import { supabase } from '@/lib/supabase';
 
-const FN_URL = '/api/live-search';
-const FN_HEADERS = {
-  Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-};
+const FN_URL = '/api/competitors';
+const FN_HEADERS = { 'Content-Type': 'application/json' };
 
 export interface CompetitorItem {
   name: string;
@@ -37,7 +34,7 @@ export async function scanCompetitors(companyName: string, industry: string, cou
   const res = await fetch(FN_URL, {
     method: 'POST',
     headers: FN_HEADERS,
-    body: JSON.stringify({ mode: 'competitors', query: parts }),
+    body: JSON.stringify({ query: parts }),
   });
   const body = await res.json().catch(() => ({}) as { competitors?: CompetitorItem[]; error?: string });
   if (!res.ok || body.error) throw new Error(body.error || `Competitor scan failed (${res.status})`);

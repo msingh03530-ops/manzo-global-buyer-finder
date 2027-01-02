@@ -1,15 +1,12 @@
 // Outreach Agent client: human-approval queue + unsubscribe registry.
 // Nothing is ever sent without an explicit Approve click. Email sends go
-// through the send-outreach edge function (Resend, server environment key);
-// WhatsApp items open wa.me with a pre-filled message.
+// through the app's own server route (Resend key lives in the server
+// environment); WhatsApp items open wa.me with a pre-filled message.
 
 import { supabase } from '@/lib/supabase';
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-const FN_HEADERS = {
-  Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-};
+const FN_URL = '/api';
+const FN_HEADERS = { 'Content-Type': 'application/json' };
 
 export type QueueStatus = 'pending' | 'scheduled' | 'sent' | 'skipped' | 'cancelled';
 export type QueueChannel = 'email' | 'whatsapp';
@@ -95,7 +92,7 @@ export async function updateQueueItem(id: string, patch: {
   if (error) throw new Error('Could not update the queue item');
 }
 
-// Sends an approved email via Resend through the edge function.
+// Sends an approved email via Resend through the app's server route.
 export async function sendApprovedEmail(input: {
   queueId: string;
 }): Promise<{ sent: true; resendId: string }> {

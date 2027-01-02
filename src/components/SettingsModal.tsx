@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { X, Key, Globe, Trash2, AlertTriangle, Loader2, Check, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { X, Key, Globe, Trash2, AlertTriangle, Loader2, Check } from 'lucide-react';
 import {
   SERVER_KEY_PROVIDERS, KEYLESS_PROVIDERS, MAPS_PROVIDERS,
   type AppSettings, type SearchProvider, type MapsProvider,
@@ -18,23 +18,6 @@ export default function SettingsModal({ settings, onSave, onPurgeDemo, onClose }
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [purging, setPurging] = useState(false);
   const [purgeConfirm, setPurgeConfirm] = useState(false);
-  const [serverKeys, setServerKeys] = useState<Record<string, boolean> | null>(null);
-  const [serverStatusError, setServerStatusError] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/live-search', {
-      headers: {
-        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-      },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b) => {
-        if (b?.keys) setServerKeys(b.keys as Record<string, boolean>);
-        else setServerStatusError(true);
-      })
-      .catch(() => setServerStatusError(true));
-  }, []);
 
   const saveProviderPrefs = async () => {
     setSavingPrefs(true);
@@ -61,7 +44,7 @@ export default function SettingsModal({ settings, onSave, onPurgeDemo, onClose }
             <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-yellow-100 text-yellow-700">
               <Key size={16} />
             </span>
-            <h2 className="text-base font-bold text-gray-900">Settings — API Integration</h2>
+            <h2 className="text-base font-bold text-gray-900">Settings</h2>
           </div>
           <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 text-gray-500 transition-colors" aria-label="Close">
             <X size={18} />
@@ -69,30 +52,6 @@ export default function SettingsModal({ settings, onSave, onPurgeDemo, onClose }
         </div>
 
         <div className="px-5 py-4 overflow-y-auto flex-1 flex flex-col gap-5">
-          <section className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
-              <ShieldCheck size={13} /> Server key status (values never leave the server)
-            </div>
-            {serverKeys === null && !serverStatusError ? (
-              <p className="text-[11px] text-gray-400">Checking…</p>
-            ) : serverStatusError ? (
-              <p className="text-[11px] text-red-500">Search service could not be reached. Use DuckDuckGo or try again after the service is published.</p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {Object.entries(serverKeys ?? {}).map(([name, present]) => (
-                  <span key={name} className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full ${
-                    present ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-400'
-                  }`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${present ? 'bg-emerald-500' : 'bg-gray-300'}`} />
-                    {name}: {present ? 'set on server' : 'not set'}
-                  </span>
-                ))}
-              </div>
-            )}
-            <p className="text-[11px] text-gray-400 mt-2">
-              Search and email providers read keys from the server environment only. No key is sent from or saved in this browser.
-            </p>
-          </section>
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Live Search Provider</h3>
             <div className="flex flex-col gap-2">
@@ -112,9 +71,6 @@ export default function SettingsModal({ settings, onSave, onPurgeDemo, onClose }
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-gray-400 mt-2">
-              Paid search providers use only their server environment keys. No API key can be entered or stored in this browser.
-            </p>
           </section>
 
           <section>
@@ -145,9 +101,8 @@ export default function SettingsModal({ settings, onSave, onPurgeDemo, onClose }
             <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
               <p className="text-sm font-semibold text-gray-700">Server-only email sending</p>
               <p className="text-[11px] text-gray-400 mt-1">
-                Approved emails use the server environment key. This browser never accepts or stores an email service key.
+                Approved emails are sent by the app's own service. Nothing to configure here.
               </p>
-              {serverKeys?.resend && <p className="text-[11px] text-emerald-600 mt-2">Email service is connected.</p>}
             </div>
           </section>
 

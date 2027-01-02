@@ -4,11 +4,8 @@
 
 import { supabase } from '@/lib/supabase';
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-const FN_HEADERS = {
-  Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-};
+const FN_URL = '/api';
+const FN_HEADERS = { 'Content-Type': 'application/json' };
 
 export type ContactStatus = 'verified' | 'unverified' | 'unavailable';
 
@@ -59,7 +56,7 @@ export async function enrichCompanyContacts(input: {
   knownEmail: string;
   knownPhone: string;
 }): Promise<ContactEnrichment> {
-  const res = await fetch(`${FN_URL}/live-search`, {
+  const res = await fetch(`${FN_URL}/enrich-contacts`, {
     method: 'POST',
     headers: FN_HEADERS,
     body: JSON.stringify({
