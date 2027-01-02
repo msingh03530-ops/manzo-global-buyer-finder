@@ -26,7 +26,7 @@ import { downloadLeadsCsv } from '@/lib/csv';
 import { currencyForCountry } from '@/lib/pricing';
 import { getAllLeads, putLead, deleteLead as vaultDeleteLead, getKV, setKV } from '@/lib/vault';
 import { supabase } from '@/lib/supabase';
-import { DEFAULT_SETTINGS, providerNeedsKey, type AppSettings, type LiveLead, type LiveSearchResponse, type RawLiveResult, type SearchProvider, type MapsProvider } from '@/lib/liveSearch';
+import { DEFAULT_SETTINGS, type AppSettings, type LiveLead, type LiveSearchResponse, type RawLiveResult, type SearchProvider, type MapsProvider } from '@/lib/liveSearch';
 import { fetchCategories, fetchProducts, type CatalogCategory, type CatalogProduct } from '@/lib/catalog';
 import type { VaultLead } from '@/lib/vault';
 import type { Company, LeadStatus, SavedBuyerStatus, SavedLead } from '@/lib/types';
@@ -41,14 +41,13 @@ const FN_HEADERS = {
 async function fetchLiveLeads(
   provider: SearchProvider | MapsProvider,
   query: string,
-  apiKey: string | null,
 ): Promise<RawLiveResult[]> {
   let res: Response;
   try {
     res = await fetch(FN_URL, {
       method: 'POST',
       headers: FN_HEADERS,
-      body: JSON.stringify({ provider, query, apiKey }),
+      body: JSON.stringify({ provider, query }),
     });
   } catch {
     throw new Error('Live search service is unavailable right now. Please try again shortly.');
@@ -79,7 +78,6 @@ export default function App() {
   const [region, setRegion] = useState<'all' | 'india' | 'international'>('all');
 
   const [settings, setSettings] = useState<AppSettings | null>(null);
-  const [apiKeys, setApiKeys] = useState<Record<string, string>>({});
   const [showSettings, setShowSettings] = useState(false);
   const [liveLeads, setLiveLeads] = useState<LiveLead[]>([]);
   const [liveSearching, setLiveSearching] = useState(false);
@@ -175,8 +173,6 @@ export default function App() {
     const city = f.city.trim();
     const typeLabel = f.buyerType ? f.buyerType.replace(/s$/, '') : 'business';
 
-    // A browser key is optional when the selected provider is configured on
-    // the live-search function.
     setLiveSearching(true);
     setLiveError(null);
     setHasSearchedLive(true);
@@ -188,10 +184,8 @@ export default function App() {
       queryParts.push(country ? `${country} buyers suppliers directory` : 'international buyers suppliers directory');
       const query = queryParts.join(' ');
 
-      const providerKey = apiKeys[provider] ?? null;
-
       // Primary provider search, then enrich locations via the chosen maps provider
-      const found = await fetchLiveLeads(provider, query, providerKey);
+      const found = await fetchLiveLeads(provider, query);
 
       // For keyless web results without coordinates, try Nominatim per unique name+location for map pins
       const mapsProvider = settings?.maps_provider ?? 'nominatim';
@@ -200,7 +194,7 @@ export default function App() {
       if (mapsProvider === 'nominatim' && needsGeocode.length > 0 && needsGeocode.length <= 10) {
         const geoResults = await Promise.allSettled(
           needsGeocode.slice(0, 10).map((r) =>
-            fetchLiveLeads('nominatim', `${r.name} ${r.city || r.address}`.trim(), null),
+            fetchLiveLeads('nominatim', `${r.name} ${r.city || r.address}`.trim()),
           ),
         );
         geocoded = found.map((r) => {
@@ -244,7 +238,7 @@ export default function App() {
     } finally {
       setLiveSearching(false);
     }
-  }, [settings, apiKeys]);
+  }, [settings]);
 
   const runSearch = useCallback(async () => {
     setApplied({ ...filters });
@@ -283,23 +277,6 @@ export default function App() {
       setLiveError(null);
     }
   }, [settings]);
-
-  const saveApiKey = useCallback(async (provider: SearchProvider, key: string) => {
-    const next = { ...apiKeys, [provider]: key };
-    try {
-      await setKV('api_keys', next);
-    } catch {
-      setError('Could not save the API key in the local vault.');
-      return;
-    }
-    setApiKeys(next);
-  }, [apiKeys]);
-
-  useEffect(() => {
-    getKV<Record<string, string>>('api_keys')
-      .then((stored) => { if (stored) setApiKeys(stored); })
-      .catch(() => undefined);
-  }, []);
 
   const savedCount = leads.length;
   const [queueCount, setQueueCount] = useState(0);
@@ -415,8 +392,6 @@ export default function App() {
     const stamp = new Date().toISOString().slice(0, 10);
     downloadLeadsCsv(leads, `manzo-global-leads-${stamp}.csv`);
   }, [leads]);
-
-  const modeIsUsable = true; // server-side env keys make browser keys optional
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-200 via-indigo-100 to-amber-100 bg-fixed text-slate-900">
@@ -646,7 +621,7 @@ export default function App() {
 
         {view === 'outreach' && (
           <div className="flex flex-col gap-8">
-            <OutreachQueue resendKey={apiKeys.resend ?? null} fromEmail="" />
+            <OutreachQueue />
             <div className="border-t border-gray-100" />
             <RepliesPanel
               leads={leads
@@ -755,7 +730,6 @@ export default function App() {
         <SettingsModal
           settings={settings}
           onSave={updateSettings}
-          onSaveKey={saveApiKey}
           onPurgeDemo={purgeDemoData}
           onClose={() => setShowSettings(false)}
         />

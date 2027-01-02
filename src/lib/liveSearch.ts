@@ -15,35 +15,11 @@ export const DEFAULT_SETTINGS: Omit<AppSettings, 'id' | 'updated_at'> = {
   maps_provider: 'nominatim',
 };
 
-export const API_KEY_PROVIDERS: { value: SearchProvider; label: string; keyLabel: string; keyHint: string; signupUrl: string }[] = [
-  {
-    value: 'serper',
-    label: 'Serper (Google Search)',
-    keyLabel: 'Serper API Key',
-    keyHint: 'Paste your free-tier key from serper.dev',
-    signupUrl: 'https://serper.dev',
-  },
-  {
-    value: 'tavily',
-    label: 'Tavily',
-    keyLabel: 'Tavily API Key',
-    keyHint: 'Paste your free-tier key from tavily.com',
-    signupUrl: 'https://tavily.com',
-  },
-  {
-    value: 'firecrawl',
-    label: 'Firecrawl',
-    keyLabel: 'Firecrawl API Key',
-    keyHint: 'Paste your free-tier key from firecrawl.dev',
-    signupUrl: 'https://firecrawl.dev',
-  },
-  {
-    value: 'apify',
-    label: 'Apify (Google Maps scraper)',
-    keyLabel: 'Apify Token + Actor',
-    keyHint: 'Format: <token>::<actor-id> e.g. mytoken::aximoorg~google-maps-scraper',
-    signupUrl: 'https://apify.com',
-  },
+export const SERVER_KEY_PROVIDERS: { value: SearchProvider; label: string; note: string }[] = [
+  { value: 'serper', label: 'Serper (Google Search)', note: 'Uses the server environment key' },
+  { value: 'tavily', label: 'Tavily', note: 'Uses the server environment key' },
+  { value: 'firecrawl', label: 'Firecrawl', note: 'Uses the server environment key' },
+  { value: 'apify', label: 'Apify (Google Maps scraper)', note: 'Uses the server environment key' },
 ];
 
 export const KEYLESS_PROVIDERS: { value: SearchProvider; label: string; note: string }[] = [
@@ -108,11 +84,3 @@ export interface LiveSearchResponse {
   error?: string;
 }
 
-// Browser key is now optional: the live-search edge function falls back
-// to server-side environment keys (SERPER_API_KEY, TAVILY_API_KEY,
-// FIRECRAWL_API_KEY, APIFY_API_KEY) when the user has not pasted one.
-// The app therefore never blocks on a missing key — if neither side has
-// one, the search itself returns a clear error.
-export function providerNeedsKey(provider: SearchProvider): boolean {
-  return ['serper', 'tavily', 'firecrawl', 'apify'].includes(provider);
-}

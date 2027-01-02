@@ -1,38 +1,27 @@
 import { useState, useEffect } from 'react';
-import { X, Key, Globe, Trash2, AlertTriangle, ExternalLink, Loader2, Check, ShieldCheck } from 'lucide-react';
-import { getKV, setKV } from '@/lib/vault';
-import { supabase } from '@/lib/supabase';
+import { X, Key, Globe, Trash2, AlertTriangle, Loader2, Check, ShieldCheck } from 'lucide-react';
 import {
-  API_KEY_PROVIDERS, KEYLESS_PROVIDERS, MAPS_PROVIDERS,
+  SERVER_KEY_PROVIDERS, KEYLESS_PROVIDERS, MAPS_PROVIDERS,
   type AppSettings, type SearchProvider, type MapsProvider,
 } from '@/lib/liveSearch';
 
 interface Props {
   settings: AppSettings | null;
   onSave: (s: Partial<AppSettings>) => Promise<void>;
-  onSaveKey: (provider: SearchProvider, key: string) => Promise<void>;
   onPurgeDemo: () => Promise<void>;
   onClose: () => void;
 }
 
-export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo, onClose }: Props) {
+export default function SettingsModal({ settings, onSave, onPurgeDemo, onClose }: Props) {
   const [searchProvider, setSearchProvider] = useState<SearchProvider>(settings?.search_provider ?? 'duckduckgo');
   const [mapsProvider, setMapsProvider] = useState<MapsProvider>(settings?.maps_provider ?? 'nominatim');
-  const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
-  const [keyStatus, setKeyStatus] = useState<Record<string, 'saving' | 'saved' | 'error'>>({});
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [purging, setPurging] = useState(false);
   const [purgeConfirm, setPurgeConfirm] = useState(false);
-  const [resendDraft, setResendDraft] = useState('');
-  const [resendStatus, setResendStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [serverKeys, setServerKeys] = useState<Record<string, boolean> | null>(null);
   const [serverStatusError, setServerStatusError] = useState(false);
 
   useEffect(() => {
-    getKV<Record<string, string>>('api_keys')
-      .then((stored) => { if (stored?.resend) setResendStatus('saved'); })
-      .catch(() => undefined);
-    // Server-side key presence only (true/false) — values stay on the server.
     fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/live-search`, {
       headers: {
         Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
@@ -47,39 +36,10 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
       .catch(() => setServerStatusError(true));
   }, []);
 
-  const saveResendKey = async () => {
-    const key = resendDraft.trim();
-    if (!key) return;
-    setResendStatus('saving');
-    try {
-      const stored = await getKV<Record<string, string>>('api_keys').catch(() => ({}) as Record<string, string>);
-      await setKV('api_keys', { ...(stored ?? {}), resend: key });
-      setResendStatus('saved');
-      setResendDraft('');
-    } catch {
-      setResendStatus('error');
-    }
-  };
-
-  const needsKey = (p: SearchProvider) => ['serper', 'tavily', 'firecrawl', 'apify'].includes(p);
-
   const saveProviderPrefs = async () => {
     setSavingPrefs(true);
     await onSave({ search_provider: searchProvider, maps_provider: mapsProvider });
     setSavingPrefs(false);
-  };
-
-  const saveKey = async (provider: SearchProvider) => {
-    const key = (keyDrafts[provider] ?? '').trim();
-    if (!key) return;
-    setKeyStatus((s) => ({ ...s, [provider]: 'saving' }));
-    try {
-      await onSaveKey(provider, key);
-      setKeyStatus((s) => ({ ...s, [provider]: 'saved' }));
-      setKeyDrafts((d) => ({ ...d, [provider]: '' }));
-    } catch {
-      setKeyStatus((s) => ({ ...s, [provider]: 'error' }));
-    }
   };
 
   const purge = async () => {
@@ -130,13 +90,13 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
               </div>
             )}
             <p className="text-[11px] text-gray-400 mt-2">
-              Keys available to the Supabase search service work automatically — no browser key needed. Vercel-only keys are not visible to this service.
+              Search and email providers read keys from the server environment only. No key is sent from or saved in this browser.
             </p>
           </section>
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Live Search Provider</h3>
             <div className="flex flex-col gap-2">
-              {KEYLESS_PROVIDERS.map((p) => (
+              {[...KEYLESS_PROVIDERS, ...SERVER_KEY_PROVIDERS].map((p) => (
                 <button
                   key={p.value}
                   onClick={() => setSearchProvider(p.value)}
@@ -146,67 +106,16 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
                 >
                   <div>
                     <div className="text-sm font-semibold text-gray-900">{p.label}</div>
-                    <div className="text-xs text-emerald-600">{p.note}</div>
-                  </div>
-                  {searchProvider === p.value && <Check size={16} className="text-yellow-600" />}
-                </button>
-              ))}
-              {API_KEY_PROVIDERS.map((p) => (
-                <button
-                  key={p.value}
-                  onClick={() => setSearchProvider(p.value)}
-                  className={`flex items-center justify-between px-4 py-3 rounded-xl border text-left transition-all ${
-                    searchProvider === p.value ? 'border-yellow-400 bg-yellow-50' : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <div>
-                    <div className="text-sm font-semibold text-gray-900">{p.label}</div>
-                    <div className="text-xs text-gray-400">Free tier — API key required</div>
+                    <div className={`text-xs ${'note' in p && p.value !== 'duckduckgo' && p.value !== 'searxng' ? 'text-gray-400' : 'text-emerald-600'}`}>{p.note}</div>
                   </div>
                   {searchProvider === p.value && <Check size={16} className="text-yellow-600" />}
                 </button>
               ))}
             </div>
+            <p className="text-[11px] text-gray-400 mt-2">
+              Paid search providers use only their server environment keys. No API key can be entered or stored in this browser.
+            </p>
           </section>
-
-          {needsKey(searchProvider) && (() => {
-            const p = API_KEY_PROVIDERS.find((x) => x.value === searchProvider)!;
-            return (
-              <section className="bg-gray-50 border border-gray-200 rounded-xl p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-semibold text-gray-700">{p.keyLabel}</label>
-                  <a href={p.signupUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[11px] font-medium text-yellow-600 hover:text-yellow-700">
-                    Get a free key <ExternalLink size={11} />
-                  </a>
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    value={keyDrafts[p.value] ?? ''}
-                    onChange={(e) => setKeyDrafts((d) => ({ ...d, [p.value]: e.target.value }))}
-                    placeholder={p.keyHint}
-                    className="flex-1 px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100"
-                  />
-                  <button
-                    onClick={() => void saveKey(p.value)}
-                    disabled={!(keyDrafts[p.value] ?? '').trim() || keyStatus[p.value] === 'saving'}
-                    className="px-4 py-2 text-xs font-semibold text-gray-900 bg-yellow-400 hover:bg-yellow-300 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                  >
-                    {keyStatus[p.value] === 'saving' ? <Loader2 size={13} className="animate-spin" /> : keyStatus[p.value] === 'saved' ? <Check size={13} /> : 'Save'}
-                  </button>
-                </div>
-                <p className="text-[11px] text-gray-400 mt-2">
-                  Saved in your own browser vault only — it is sent only with this search request. A key available to the Supabase search service is the safer option.
-                </p>
-                {keyStatus[p.value] === 'error' && (
-                  <p className="text-[11px] text-red-500 mt-1">Could not save the key. Try again.</p>
-                )}
-                {keyStatus[p.value] === 'saved' && (
-                  <p className="text-[11px] text-emerald-600 mt-1">Key saved. Switch to Live mode to use it.</p>
-                )}
-              </section>
-            );
-          })()}
 
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2 flex items-center gap-1.5">
@@ -232,35 +141,13 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
           </section>
 
           <section className="border-t border-gray-100 pt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Outreach sending (Resend, free tier)</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Outreach sending</h3>
             <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-semibold text-gray-700">Resend API key — sends approved emails directly</label>
-                <a href="https://resend.com" target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[11px] font-medium text-yellow-600 hover:text-yellow-700">
-                  Get a free key <ExternalLink size={11} />
-                </a>
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  value={resendDraft}
-                  onChange={(e) => setResendDraft(e.target.value)}
-                  placeholder="re_..."
-                  className="flex-1 px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-100"
-                />
-                <button
-                  onClick={() => void saveResendKey()}
-                  disabled={!(resendDraft ?? '').trim() || resendStatus === 'saving'}
-                  className="px-4 py-2 text-xs font-semibold text-gray-900 bg-yellow-400 hover:bg-yellow-300 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                >
-                  {resendStatus === 'saving' ? <Loader2 size={13} className="animate-spin" /> : resendStatus === 'saved' ? <Check size={13} /> : 'Save'}
-                </button>
-              </div>
-              <p className="text-[11px] text-gray-400 mt-2">
-                Saved in your own browser vault only. For the most secure setup, keep RESEND_API_KEY on the server so no key ever touches the browser.
+              <p className="text-sm font-semibold text-gray-700">Server-only email sending</p>
+              <p className="text-[11px] text-gray-400 mt-1">
+                Approved emails use the server environment key. This browser never accepts or stores an email service key.
               </p>
-              {resendStatus === 'saved' && <p className="text-[11px] text-emerald-600 mt-1">Key saved.</p>}
-              {resendStatus === 'error' && <p className="text-[11px] text-red-500 mt-1">Could not save the key. Try again.</p>}
+              {serverKeys?.resend && <p className="text-[11px] text-emerald-600 mt-2">Email service is connected.</p>}
             </div>
           </section>
 

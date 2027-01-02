@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PhoneCall, RefreshCw, AlertTriangle, Mail, Phone, MessageCircle, Globe, Linkedin, Instagram, ShieldCheck, ShieldAlert, ShieldQuestion, X } from 'lucide-react';
 import { enrichCompanyContacts, fetchEnrichmentForLead, saveEnrichment, type ContactChannel, type ContactEnrichment, type ContactStatus } from '@/lib/contacts';
-import { getKV } from '@/lib/vault';
 
 interface Props {
   leadId: string;
@@ -56,8 +55,6 @@ export default function ContactPanel({ leadId, companyName, website, city, count
     setScanning(true);
     setError(null);
     try {
-      const keys = await getKV<Record<string, string>>('api_keys').catch(() => ({}) as Record<string, string>);
-      const providerKey = keys?.firecrawl ? `firecrawl:${keys.firecrawl}` : null;
       const enrichment = await enrichCompanyContacts({
         name: companyName,
         website,
@@ -65,7 +62,6 @@ export default function ContactPanel({ leadId, companyName, website, city, count
         country,
         knownEmail,
         knownPhone,
-        providerKey,
       });
       setResult(enrichment);
       try {
