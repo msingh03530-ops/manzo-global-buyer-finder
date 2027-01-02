@@ -569,8 +569,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   // Key status probe: reports ONLY whether server-side keys are present
-  // (booleans). Key values never leave the server. Used by the Settings
-  // tab to show what is already configured on the host (Vercel/Supabase).
+  // (booleans). Key values never leave the server. These are the secrets
+  // available to this Supabase Edge Function.
   if (req.method === "GET") {
     const envKey = (name: string): boolean => {
       try { return !!(Deno.env.get(name) ?? "").trim(); } catch { return false; }
@@ -600,8 +600,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const apiKey = input.apiKey ? str(input.apiKey, 200) : "";
 
     // Server-side key fallback: browser-supplied key wins, else read from
-    // the environment (works on Supabase secrets or any host like Vercel
-    // where the vars are set server-side). Keeps keys out of the client.
+    // the secrets available to this Supabase Edge Function. Vercel-only
+    // environment variables are not available inside Supabase Functions.
     const envKey = (name: string): string => {
       try { return (Deno.env.get(name) ?? "").trim(); } catch { return ""; }
     };
@@ -614,6 +614,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const effectiveKey = apiKey || providerKeys[provider] || "";
 
     if (!query) return json({ error: "Provide a search query" }, 400);
+    if (["serper", "tavily", "firecrawl", "apify"].includes(provider) && !effectiveKey) {
+      return json({ error: `${provider} needs an API key. Add it in Settings or configure it for the Supabase search service.` }, 400);
+    }
 
     // Repeated identical searches (same mode + provider + query) are served
     // from Redis for 24h when the cache is configured.

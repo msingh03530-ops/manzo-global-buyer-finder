@@ -42,11 +42,16 @@ async function fetchLiveLeads(
   query: string,
   apiKey: string | null,
 ): Promise<RawLiveResult[]> {
-  const res = await fetch(FN_URL, {
-    method: 'POST',
-    headers: FN_HEADERS,
-    body: JSON.stringify({ provider, query, apiKey }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(FN_URL, {
+      method: 'POST',
+      headers: FN_HEADERS,
+      body: JSON.stringify({ provider, query, apiKey }),
+    });
+  } catch {
+    throw new Error('Live search service is unavailable right now. Please try again shortly.');
+  }
   const body = await res.json().catch(() => ({}) as LiveSearchResponse) as LiveSearchResponse;
   if (!res.ok || body.error) {
     throw new Error(body.error || `Live search failed (${res.status})`);
@@ -169,8 +174,8 @@ export default function App() {
     const city = f.city.trim();
     const typeLabel = f.buyerType ? f.buyerType.replace(/s$/, '') : 'business';
 
-    // A browser key is optional now — the search server falls back to its
-    // own environment keys (e.g. set in Supabase secrets or on Vercel).
+    // A browser key is optional when the selected provider is configured on
+    // the live-search function.
     setLiveSearching(true);
     setLiveError(null);
     setHasSearchedLive(true);
