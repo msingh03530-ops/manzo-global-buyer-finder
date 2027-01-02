@@ -8,11 +8,10 @@ interface Props {
   industry: string;
   country: string;
   existingSnapshots?: CompetitorSnapshot[];
-  providerKey?: string | null;
   onScanned?: () => void;
 }
 
-export default function CompetitorPanel({ leadId, companyName, industry, country, existingSnapshots = [], providerKey, onScanned }: Props) {
+export default function CompetitorPanel({ leadId, companyName, industry, country, existingSnapshots = [], onScanned }: Props) {
   const [scanning, setScanning] = useState(false);
   const [scanned, setScanned] = useState<CompetitorItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +20,7 @@ export default function CompetitorPanel({ leadId, companyName, industry, country
     setScanning(true);
     setError(null);
     try {
-      const items = await scanCompetitors(companyName, industry, country, providerKey ?? null);
+      const items = await scanCompetitors(companyName, industry, country);
       setScanned(items);
       if (leadId && items.length > 0) {
         try {

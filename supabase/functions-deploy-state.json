@@ -1,5 +1,5 @@
 {
-  "projectId": "74104604",
+  "projectId": "74104746",
   "functions": {
     "ai-hr": {
       "hasChanged": false,
@@ -18,8 +18,8 @@
       "hash": "660cf2ae32dc0a902e8435895390c5c48f4f1af2179d55119b9a84f98db5a826"
     },
     "live-search": {
-      "hasChanged": false,
-      "hash": "7e0206969cc0f8806d25f47bf33f69cedd621fbf1a7f2cfde79cc154b6daa721"
+      "hasChanged": true,
+      "hash": "c08c0f374d892873171658e680cfa6a1cb6a99216c70296c43215d0a67491d2f"
     },
     "product-page": {
       "hasChanged": false,

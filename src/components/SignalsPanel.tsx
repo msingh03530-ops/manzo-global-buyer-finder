@@ -6,7 +6,6 @@ interface Props {
   leadId?: string;
   companyName: string;
   existingSignals?: LeadSignal[];
-  providerKey?: string | null;
   onScanned?: (signals: ScanSignal[]) => void;
 }
 
@@ -19,7 +18,7 @@ const KIND_ICON: Record<string, typeof Globe> = {
   activity: Newspaper,
 };
 
-export default function SignalsPanel({ leadId, companyName, existingSignals = [], providerKey, onScanned }: Props) {
+export default function SignalsPanel({ leadId, companyName, existingSignals = [], onScanned }: Props) {
   const [scanning, setScanning] = useState(false);
   const [scanned, setScanned] = useState<ScanSignal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +27,7 @@ export default function SignalsPanel({ leadId, companyName, existingSignals = []
     setScanning(true);
     setError(null);
     try {
-      const signals = await scanCompanySignals(companyName, providerKey ?? null);
+      const signals = await scanCompanySignals(companyName);
       setScanned(signals);
       if (leadId && signals.length > 0 && onScanned) {
         try {

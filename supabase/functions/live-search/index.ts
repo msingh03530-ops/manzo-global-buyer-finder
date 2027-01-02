@@ -592,16 +592,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
       mode?: string;
       provider?: string;
       query?: string;
-      apiKey?: string | null;
     };
     const mode = input.mode === "signals" ? "signals" : "search";
     const provider = (input.provider ?? "duckduckgo").trim();
     const query = str(input.query, 300);
-    const apiKey = input.apiKey ? str(input.apiKey, 200) : "";
 
-    // Server-side key fallback: browser-supplied key wins, else read from
-    // the secrets available to this Supabase Edge Function. Vercel-only
-    // environment variables are not available inside Supabase Functions.
+    // Server keys only: the browser never sends or stores API keys. Keys
+    // come exclusively from the environment of this function.
     const envKey = (name: string): string => {
       try { return (Deno.env.get(name) ?? "").trim(); } catch { return ""; }
     };
@@ -611,11 +608,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
       firecrawl: envKey("FIRECRAWL_API_KEY"),
       apify: envKey("APIFY_API_KEY"),
     };
-    const effectiveKey = apiKey || providerKeys[provider] || "";
+    const effectiveKey = providerKeys[provider] || "";
 
     if (!query) return json({ error: "Provide a search query" }, 400);
     if (["serper", "tavily", "firecrawl", "apify"].includes(provider) && !effectiveKey) {
-      return json({ error: `${provider} needs an API key. Add it in Settings or configure it for the Supabase search service.` }, 400);
+      return json({ error: `${provider} needs its API key on the search service environment. No key can be entered in the browser.` }, 400);
     }
 
     // Repeated identical searches (same mode + provider + query) are served

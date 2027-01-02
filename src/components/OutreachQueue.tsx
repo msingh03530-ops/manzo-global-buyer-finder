@@ -10,11 +10,6 @@ import {
 import { whatsappUrl } from '@/lib/pitch';
 import { CardRowSkeleton } from '@/components/Skeleton';
 
-interface Props {
-  resendKey: string | null;
-  fromEmail: string;
-}
-
 const STATUS_BADGE: Record<QueueItem['status'], string> = {
   pending: 'bg-yellow-50 text-yellow-800 border-yellow-300',
   scheduled: 'bg-sky-50 text-sky-700 border-sky-200',
@@ -27,7 +22,7 @@ function whenLabel(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export default function OutreachQueue({ resendKey, fromEmail }: Props) {
+export default function OutreachQueue() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [unsubs, setUnsubs] = useState<Array<{ email: string; company_name: string; created_at: string }>>([]);
   const [loading, setLoading] = useState(true);
@@ -73,7 +68,7 @@ export default function OutreachQueue({ resendKey, fromEmail }: Props) {
       await updateQueueItem(item.id, { status: 'sent' });
       window.open(whatsappUrl(item.recipient, item.body), '_blank', 'noreferrer');
     } else {
-      await sendApprovedEmail({ queueId: item.id, resendKey, fromEmail });
+      await sendApprovedEmail({ queueId: item.id });
     }
     await load();
   });
@@ -113,8 +108,8 @@ export default function OutreachQueue({ resendKey, fromEmail }: Props) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border ${resendKey ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>
-            <ShieldCheck size={12} /> {resendKey ? 'Resend connected — email sends directly' : 'No Resend key — email opens as mailto:'}
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">
+            <ShieldCheck size={12} /> Email sends use the server environment key
           </span>
           <button
             onClick={() => void load()}
