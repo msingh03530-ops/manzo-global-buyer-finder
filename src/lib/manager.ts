@@ -1,13 +1,10 @@
-// AI Manager client: asks the ai-manager edge function for an orchestration
-// plan over the 7-agent pipeline. No keys in the browser — the function
-// reads them from server environment variables. A "fallback" status is
+// AI Manager client: asks the ai-manager server route for an orchestration
+// plan over the 7-agent pipeline. No keys in the browser — the server
+// reads them from environment variables. A "fallback" status is
 // surfaced as a normal result so the UI never breaks.
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-const FN_HEADERS = {
-  Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-};
+const FN_URL = '/api';
+const FN_HEADERS = { 'Content-Type': 'application/json' };
 
 export interface ManagerTask {
   agent: string;

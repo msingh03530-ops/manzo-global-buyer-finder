@@ -1,13 +1,10 @@
 // CFO Gatekeeper client: posts invoice images / text to the cfo-gatekeeper
-// edge function and returns its gate decision. No keys in the browser —
-// the function reads them from server environment variables. A "fallback"
+// server route and returns its gate decision. No keys in the browser —
+// the server reads them from environment variables. A "fallback"
 // status is surfaced as a HOLD verdict so the UI never breaks.
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-const FN_HEADERS = {
-  Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-};
+const FN_URL = '/api';
+const FN_HEADERS = { 'Content-Type': 'application/json' };
 
 export interface GateAmount {
   label: string;

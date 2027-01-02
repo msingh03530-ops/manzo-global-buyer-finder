@@ -1,15 +1,12 @@
-// AI Triage client: classify a lead via the ai-triage edge function and
-// persist the verdict per lead in the ai_triage table. The NVIDIA key is
+// AI Triage client: classify a lead via the ai-triage server route and
+// persist the verdict per lead in the ai_triage table. The LLM key is
 // read server-side from environment variables — nothing key-related is
 // sent or stored from the browser.
 
 import { supabase } from '@/lib/supabase';
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-const FN_HEADERS = {
-  Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-};
+const FN_URL = '/api';
+const FN_HEADERS = { 'Content-Type': 'application/json' };
 
 export type TriageClass = 'wholesaler' | 'retailer' | 'distributor' | 'other' | 'spam';
 export type TriageRoute = 'writer' | 'heavy' | 'skip';

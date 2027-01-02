@@ -1,14 +1,11 @@
 // Vision extraction client: sends image URLs and/or text to the
-// vision-extract edge function and returns the strict-JSON extraction.
-// No keys are handled in the browser — the function reads them from
-// server environment variables. A "fallback" status is surfaced as a
+// vision-extract server route and returns the strict-JSON extraction.
+// No keys are handled in the browser — the server reads them from
+// environment variables. A "fallback" status is surfaced as a
 // normal result so the UI never breaks the pipeline.
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-const FN_HEADERS = {
-  Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-};
+const FN_URL = '/api';
+const FN_HEADERS = { 'Content-Type': 'application/json' };
 
 export interface ExtractedSpecs {
   wattage_w: number | null;
