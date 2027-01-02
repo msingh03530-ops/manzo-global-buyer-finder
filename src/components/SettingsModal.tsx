@@ -26,6 +26,7 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
   const [resendDraft, setResendDraft] = useState('');
   const [resendStatus, setResendStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [serverKeys, setServerKeys] = useState<Record<string, boolean> | null>(null);
+  const [serverStatusError, setServerStatusError] = useState(false);
 
   useEffect(() => {
     getKV<Record<string, string>>('api_keys')
@@ -33,11 +34,17 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
       .catch(() => undefined);
     // Server-side key presence only (true/false) — values stay on the server.
     fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/live-search`, {
-      headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
+      headers: {
+        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+      },
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((b) => { if (b?.keys) setServerKeys(b.keys as Record<string, boolean>); })
-      .catch(() => undefined);
+      .then((b) => {
+        if (b?.keys) setServerKeys(b.keys as Record<string, boolean>);
+        else setServerStatusError(true);
+      })
+      .catch(() => setServerStatusError(true));
   }, []);
 
   const saveResendKey = async () => {
@@ -106,11 +113,13 @@ export default function SettingsModal({ settings, onSave, onSaveKey, onPurgeDemo
             <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
               <ShieldCheck size={13} /> Server key status (values never leave the server)
             </div>
-            {serverKeys === null ? (
+            {serverKeys === null && !serverStatusError ? (
               <p className="text-[11px] text-gray-400">Checking…</p>
+            ) : serverStatusError ? (
+              <p className="text-[11px] text-red-500">Search service could not be reached. Use DuckDuckGo or try again after the service is published.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                {Object.entries(serverKeys).map(([name, present]) => (
+                {Object.entries(serverKeys ?? {}).map(([name, present]) => (
                   <span key={name} className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full ${
                     present ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-400'
                   }`}>
