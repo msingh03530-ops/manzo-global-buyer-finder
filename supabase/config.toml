@@ -1,4 +1,4 @@
-project_id = "manzo-global-lead-finder"
+project_id = "gnohjpzhgjwgukafajve"
 
 [functions.live-search]
 verify_jwt = false
