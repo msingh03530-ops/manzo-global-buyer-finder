@@ -4,7 +4,7 @@
 
 import { supabase } from '@/lib/supabase';
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
+const FN_URL = '/api';
 const FN_HEADERS = {
   Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
   'Content-Type': 'application/json',

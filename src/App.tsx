@@ -31,7 +31,7 @@ import { fetchCategories, fetchProducts, type CatalogCategory, type CatalogProdu
 import type { VaultLead } from '@/lib/vault';
 import type { Company, LeadStatus, SavedBuyerStatus, SavedLead } from '@/lib/types';
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/live-search`;
+const FN_URL = '/api/live-search';
 const FN_HEADERS = {
   Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
   apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
