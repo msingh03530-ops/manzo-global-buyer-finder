@@ -109,7 +109,9 @@ export default function App() {
       supabase.from('search_history').select('*', { count: 'exact', head: true }),
     ]);
     if (compRes.error || searchRes.error) {
-      setError('Could not load data. Please check your connection and try again.');
+      const detail = compRes.error?.message || searchRes.error?.message || 'unknown database error';
+      console.error('Database load failed:', detail);
+      setError(`Could not load data from the database (${detail}). If this persists, the Supabase URL/key set in the hosting environment do not match this project — clear or fix the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY variables and redeploy.`);
     } else {
       setCompanies(compRes.data ?? []);
       setSearchCount(searchRes.count ?? 0);
